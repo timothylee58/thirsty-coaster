@@ -1,0 +1,17 @@
+.env
+.env.*
+!.env.example
+.venv/
+.pio-venv/
+.platformio/
+.pio/
+__pycache__/
+*.db
+*.db-*
+*.sqlite*
+*.pyc
+.ruff_cache/
+node_modules/
+.DS_Store
+test-results/
+firmware/thirsty_coaster/secrets.h

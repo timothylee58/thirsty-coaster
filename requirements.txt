@@ -1,0 +1,7 @@
+Flask>=3.0,<4
+flask-cors>=5,<8
+python-dotenv>=1,<2
+openai>=1.90,<3
+requests>=2.32,<3
+tzdata>=2024.1
+pydantic>=2.8,<3

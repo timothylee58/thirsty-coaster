@@ -1,4 +1,4 @@
-const USE_MOCK = true; // Set to false when Flask serves this folder.
+const USE_MOCK = false; // Set to true for the standalone fixture demo.
 const $ = id => document.getElementById(id);
 const dayFormat = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Singapore' });
 const shortDate = new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Asia/Singapore' });
@@ -551,10 +551,10 @@ function drawChart(sips) {
     },
   });
 }
-// Draw lightweight bars immediately. A slow CDN must not hold up the demo.
+// Draw lightweight bars immediately. A slow script must not hold up the demo.
 window.addEventListener('load', () => {
   const library = document.createElement('script');
-  library.src = 'https://cdn.jsdelivr.net/npm/chart.js@4.4.9/dist/chart.umd.min.js';
+  library.src = 'assets/chart.umd.min.js';
   library.onload = () => {
     if (!$('chart').hidden) drawChart(chartRows);
   };

@@ -1,6 +1,6 @@
 # Thirsty Coaster dashboard
 
-Run `python3 -m http.server 8000 --bind 127.0.0.1` from this folder and open [the local dashboard](http://127.0.0.1:8000/). There is no build step. The fonts and icons are local. Chart.js loads from jsDelivr, with simple bars and a time-stamped list if the CDN is unavailable.
+For standalone mock mode, set USE_MOCK to true in app.js. Run `python3 -m http.server 8000 --bind 127.0.0.1` from this folder and open [the local dashboard](http://127.0.0.1:8000/). There is no build step. The fonts and icons are local. Chart.js loads locally, with simple bars and a time-stamped list if the script is unavailable.
 
 ## Demo
 
