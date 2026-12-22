@@ -10,10 +10,23 @@ struct Readings {
 
 static QueueHandle_t sips = nullptr;
 static QueueHandle_t readings = nullptr;
+struct HydrationStatus {
+  int intake;
+  int goal;
+  bool remind;
+  unsigned int confirmedSips;
+};
+static QueueHandle_t statuses = nullptr;
+// Each task owns one counter. A status from before a sip must not restart the alarm.
+static unsigned int queuedSips = 0;
+static unsigned int confirmedSips = 0;
 static std::atomic<bool> online{false};
 
 void queueSip(int amount) {
-  if (sips && xQueueSend(sips, &amount, 0) != pdTRUE) {
+  if (!sips) return;
+  if (xQueueSend(sips, &amount, 0) == pdTRUE) {
+    ++queuedSips;
+  } else {
     Serial.println("Offline queue full. This sip was not saved for upload.");
   }
 }
@@ -48,8 +61,12 @@ bool request(const char *path, JsonDocument *body = nullptr) {
     ok = ok && response["ok"] == true;
   } else {
     ok = ok && response["remind"].is<bool>() &&
-         response["intake_ml"].is<int>() && response["goal_ml"].is<int>();
+         response["intake_ml"].is<int>() && response["goal_ml"].is<int>() &&
+         response["goal_ml"].as<int>() > 0 && response["intake_ml"].as<int>() >= 0;
     if (ok) {
+      HydrationStatus status = {response["intake_ml"].as<int>(), response["goal_ml"].as<int>(),
+                                response["remind"].as<bool>(), confirmedSips};
+      xQueueOverwrite(statuses, &status);
       Serial.printf("Status: %d/%d ml, remind=%s\n", response["intake_ml"].as<int>(),
                     response["goal_ml"].as<int>(), response["remind"].as<bool>() ? "yes" : "no");
     }
@@ -90,6 +107,7 @@ void networkTask(void *) {
         online.store(false);
       } else {
         xQueueReceive(sips, &amount, 0);
+        ++confirmedSips;
       }
     }
 
@@ -118,11 +136,13 @@ void startNetwork() {
   }
   sips = xQueueCreate(128, sizeof(int));
   readings = xQueueCreate(1, sizeof(Readings));
-  if (!sips || !readings ||
+  statuses = xQueueCreate(1, sizeof(HydrationStatus));
+  if (!sips || !readings || !statuses ||
       xTaskCreate(networkTask, "network", 10240, nullptr, 1, nullptr) != pdPASS) {
     if (sips) vQueueDelete(sips);
     if (readings) vQueueDelete(readings);
-    sips = readings = nullptr;
+    if (statuses) vQueueDelete(statuses);
+    sips = readings = statuses = nullptr;
     Serial.println("Could not start network task. Running offline.");
   }
 }

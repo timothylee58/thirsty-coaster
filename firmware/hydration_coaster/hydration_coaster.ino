@@ -8,7 +8,7 @@
 #include <atomic>
 
 // Fill these in locally. Use the backend laptop's LAN address, without a trailing slash.
-const char WIFI_SSID[] = "IQOO13";
+const char WIFI_SSID[] = "iQOO 13";
 const char WIFI_PASS[] = "aaa12345";
 const char BACKEND_URL[] = "http://10.131.89.120:5000";
 
@@ -38,6 +38,40 @@ enum CupState { DOWN, LIFTED, SETTLING, SHOW_RESULT };
 CupState cup = DOWN;
 unsigned long stateStarted = 0;
 int weight_before = 0;
+HydrationStatus hydration = {};
+
+void setColor(int red, int green, int blue) {
+  analogWrite(RED_PIN, COMMON_ANODE ? 255 - red : red);
+  analogWrite(GREEN_PIN, COMMON_ANODE ? 255 - green : green);
+  analogWrite(BLUE_PIN, COMMON_ANODE ? 255 - blue : blue);
+}
+
+void updateReminder(unsigned long now) {
+  static bool active = false;
+  static unsigned long cycleStart = 0;
+  static unsigned long lastFrame = 0;
+  static CupState lastCup = DOWN;
+  if (active == hydration.remind && cup == lastCup && now - lastFrame < 20) return;
+  lastFrame = now;
+  lastCup = cup;
+
+  if (!active || now - cycleStart >= 10000) cycleStart = now;
+  active = hydration.remind;
+  unsigned long phase = now - cycleStart;
+  // Two short beeps, with a quiet gap. Never delay button handling.
+  bool beep = active && (phase < 130 || (phase >= 270 && phase < 400));
+  digitalWrite(BUZZER_PIN, beep ? HIGH : LOW);
+  if (cup == LIFTED) {
+    setColor(0, 0, 255);
+  } else if (active) {
+    // Fade up and down once every two seconds.
+    int step = phase % 2000;
+    int brightness = map(abs(step - 1000), 0, 1000, 8, 255);
+    setColor(brightness, 0, 0);
+  } else {
+    setColor(0, 40, 0);
+  }
+}
 
 void bootSignal() {
   const int off = COMMON_ANODE ? HIGH : LOW;
@@ -94,31 +128,64 @@ int readWeightMl() {
   return map(analogRead(POT_PIN), 0, 4095, 0, 500);
 }
 
-// Reserve the top eight rows for connectivity, including while drinking.
+// Bottom right, leaving the left side free for temperature.
 void drawConnection() {
-  oled.fillRect(84, 0, 44, 8, SSD1306_BLACK);
+  oled.fillRect(84, 48, 44, 16, SSD1306_BLACK);
   if (!online.load()) {
-    oled.setCursor(85, 0);
+    oled.setTextSize(1, 2);
+    oled.setCursor(85, 48);
     oled.print("offline");
     return;
   }
-  oled.drawLine(115, 2, 118, 0, SSD1306_WHITE);
-  oled.drawFastHLine(118, 0, 6, SSD1306_WHITE);
-  oled.drawLine(123, 0, 126, 2, SSD1306_WHITE);
-  oled.drawFastHLine(118, 3, 6, SSD1306_WHITE);
-  oled.fillRect(120, 6, 2, 2, SSD1306_WHITE);
+  for (int i = 0; i < 2; ++i) {
+    int y = 48 + i * 5;
+    oled.fillRect(111 + i * 2, y, 10 - i * 4, 2, SSD1306_WHITE);
+    oled.drawLine(107 + i * 2, y + 3, 111 + i * 2, y + 1, SSD1306_WHITE);
+    oled.drawLine(120 - i * 2, y + 1, 124 - i * 2, y + 3, SSD1306_WHITE);
+  }
+  oled.fillCircle(116, 60, 2, SSD1306_WHITE);
+}
+
+// Tighten the spacing so even "Drinking..." fits at double size.
+void largeText(const String &text, int left, int top, int heightScale) {
+  int count = text.length();
+  int spacing = min(12, (128 - left) / count);
+  int scale = spacing >= 11 ? 2 : 1;
+  int x = left + (128 - left - spacing * count) / 2;
+  for (int i = 0; i < count; ++i) {
+    oled.drawChar(x, top, text[i], SSD1306_WHITE, SSD1306_WHITE, scale, heightScale);
+    x += spacing;
+  }
+}
+
+void drawDashboard(const String &tempText) {
+  oled.clearDisplay();
+  oled.fillTriangle(8, 1, 1, 14, 15, 14, SSD1306_WHITE);
+  oled.fillCircle(8, 14, 7, SSD1306_WHITE);
+  oled.fillCircle(5, 16, 1, SSD1306_BLACK);
+
+  String totals = "--/--";
+  int filled = 0;
+  if (hydration.goal > 0) {
+    totals = String(hydration.intake) + "/" + String(hydration.goal);
+    filled = 124L * min(hydration.intake, hydration.goal) / hydration.goal;
+  }
+  largeText(totals, 18, 1, 3);
+  oled.drawRoundRect(0, 28, 128, 13, 4, SSD1306_WHITE);
+  if (filled > 0) oled.fillRect(2, 30, filled, 9, SSD1306_WHITE);
+  oled.setTextSize(2);
+  oled.setCursor(0, 48);
+  oled.print(tempText);
+  if (!isnan(tempC)) oled.print("C");
+  drawConnection();
+  oled.display();
 }
 
 void showMessage(const char *message) {
   if (!oledReady) return;
   oled.clearDisplay();
   drawConnection();
-  // Use the large font when the message fits on one line.
-  int size = strlen(message) <= 10 ? 2 : 1;
-  int width = strlen(message) * 6 * size;
-  oled.setTextSize(size);
-  oled.setCursor((128 - width) / 2, (64 - 8 * size) / 2);
-  oled.print(message);
+  largeText(message, 0, 21, 3);
   oled.display();
   oled.setTextSize(1);
 }
@@ -133,22 +200,24 @@ void updateCup(unsigned long now, bool newPress) {
       stateStarted = now;
       showMessage("Settling...");
     }
-    if (cup != LIFTED) digitalWrite(BLUE_PIN, COMMON_ANODE ? HIGH : LOW);
   } else if (cup == SETTLING) {
     if (elapsed < 1000) return;
 
     int dropMl = weight_before - readWeightMl();
     char message[16];
     if (dropMl > 10) {
+      hydration.remind = false;
+      digitalWrite(BUZZER_PIN, LOW);
       queueSip(dropMl);
-      snprintf(message, sizeof(message), "SIP +%d ml", dropMl);
+      Serial.print("SIP ");
+      snprintf(message, sizeof(message), "+%d ml", dropMl);
     } else if (dropMl < -10) {
-      strcpy(message, "REFILL");
+      strcpy(message, "Refill");
     } else {
       cup = DOWN;
       return;
     }
-    Serial.println(message);
+    Serial.println(dropMl > 10 ? message : "REFILL");
     showMessage(message);
     cup = SHOW_RESULT;
     stateStarted = now;
@@ -157,7 +226,6 @@ void updateCup(unsigned long now, bool newPress) {
     weight_before = readWeightMl();
     cup = LIFTED;
     stateStarted = now;
-    digitalWrite(BLUE_PIN, COMMON_ANODE ? LOW : HIGH);
     showMessage("Drinking...");
   } else if (cup == SHOW_RESULT && elapsed >= 2000) {
     cup = DOWN;
@@ -181,33 +249,22 @@ void reportReadings(bool pressed, bool printSerial) {
     oled.display();
     return;
   }
-  oled.clearDisplay();
-  drawConnection();
-  oled.setCursor(0, 10);
-  oled.print("Water:    ");
-  oled.print(weightMl);
-  oled.print(" ml");
-  oled.setCursor(0, 25);
-  oled.print("Temp:     ");
-  oled.print(tempText);
-  oled.print(" C");
-  oled.setCursor(0, 40);
-  oled.print("Humidity: ");
-  oled.print(humidityText);
-  oled.print(" %");
-  oled.setCursor(0, 55);
-  oled.print("Button:   ");
-  oled.print(button);
-  oled.display();
+  drawDashboard(tempText);
 }
 
 void loop() {
   unsigned long now = millis();
   bool pressed = buttonPressed(now);
+  HydrationStatus latest;
+  if (statuses && xQueueReceive(statuses, &latest, 0) == pdTRUE &&
+      latest.confirmedSips == queuedSips) {
+    hydration = latest;
+  }
   static bool wasPressed = false;
   CupState previousCup = cup;
   updateCup(now, pressed && !wasPressed);  // Holding the button counts once.
   wasPressed = pressed;
+  updateReminder(now);
 
   // The DHT11 updates more slowly than the display.
   if (now - lastDht >= 2000) {
