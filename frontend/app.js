@@ -203,7 +203,70 @@ function draw(size, sway = 0) {
 }
 
 let impact, recovery, streakMark, wobbleStart;
+// Only count actual walking time. Pauses, drags and recovery never trigger a skid.
+let slip, untilSlip = 6 + Math.random() * 3, stride = 0, foot = 1;
+function endSlip() {
+  slip = null;
+  stride = 0;
+  trail.classList.remove('slipping');
+}
+
+function clearTracks() {
+  document.querySelectorAll('.pip-print').forEach(mark => mark.remove());
+}
+window.addEventListener('scroll', clearTracks, {passive:true});
+window.addEventListener('resize', clearTracks);
+$('winter-toggle').addEventListener('click', clearTracks);
+
+function winterStep(t, dt, path) {
+  if (!document.documentElement.classList.contains('winter') || reducedMotion.matches) {
+    if (slip) endSlip();
+    return false;
+  }
+  const {left,right,min,max,lanes,size} = path;
+  const across = crossing !== null;
+  const scale = across ? Math.min(size,88) : size;
+  const dx = across ? -side : 0, dy = across ? 0 : direction;
+  if (slip) {
+    // A reflow can move the lane during the fall. Rejoin the normal route immediately.
+    if (slip.width !== right || (across ? !lanes.includes(crossing) : y < min || y > max)) {
+      endSlip();
+      return false;
+    }
+    const progress = Math.min(1, (t-slip.start) / 620);
+    const distance = scale * .92 * (1 - (1-progress) ** 2);
+    x = clamp(slip.x + dx * distance, left, right);
+    y = clamp(slip.y + dy * distance, min, max);
+    return true;
+  }
+  if (t < restUntil || trail.classList.contains('dizzy') || dt <= 0) return false;
+  const room = across ? (dx > 0 ? right-x : x-left) : (dy > 0 ? max-y : y-min);
+  untilSlip -= dt;
+  if (untilSlip <= 0 && room > scale * 1.4) {
+    untilSlip = 20 + Math.random() * 16;
+    slip = {start:t, x, y, width:right};
+    trail.classList.add('slipping');
+    return true;
+  }
+
+  stride += dt * (across ? 130 : 76);
+  if (stride >= scale * .28) {
+    stride %= scale * .28;
+    foot *= -1;
+    const mark = element('span');
+    mark.className = 'pip-print';
+    mark.setAttribute('aria-hidden', 'true');
+    mark.style.left = x - dy * foot * scale * .065 + 'px';
+    mark.style.top = y + scale * .26 + dx * foot * scale * .055 + 'px';
+    mark.style.transform = `rotate(${Math.atan2(dy, dx) + foot * .18}rad) scale(${scale/75})`;
+    trail.before(mark);
+    mark.onanimationend = mark.onanimationcancel = () => mark.remove();
+  }
+  return false;
+}
+
 function stop() {
+  endSlip();
   impact?.cancel();
   clearTimeout(recovery);
   streakMark?.remove();
@@ -214,6 +277,7 @@ function stop() {
 }
 function park() {
   stop();
+  clearTracks();
   drag = home = null;
   trail.classList.remove('resting', 'dragging', 'flying', 'landing', 'returning');
   trail.hidden = true;
@@ -263,7 +327,7 @@ function step(t) {
       restUntil = t + (trail.classList.contains('dizzy') ? 260 : 1600);
       trail.classList.replace('returning','resting');
     }
-  } else {
+  } else if (!winterStep(t, dt, path)) {
     if (crossing !== null && !lanes.includes(crossing)) {
       side = x < (left + right) / 2 ? -1 : 1;
       crossing = null;
@@ -470,7 +534,7 @@ function movePip(event) {
 
 // Give the pointer a moment to catch a moving sprite.
 trail.onpointerenter = event => {
-  if (event.pointerType === 'mouse' && !drag && !home) {
+  if (event.pointerType === 'mouse' && !drag && !home && !slip) {
     restUntil = performance.now() + 1800;
     trail.classList.add('resting');
   }
@@ -516,6 +580,10 @@ for (const target of [pip, trail]) {
 
 // Keep the drop point fixed until both feet settle, then measure the current layout.
 trail.addEventListener('animationend', event => {
+  if (event.animationName === 'ice-slip') {
+    endSlip();
+    return;
+  }
   if (event.animationName === 'pool-reform' && trail.classList.contains('splat')) return land(true);
   if (event.animationName === 'pip-land' && trail.classList.contains('landing')) {
     trail.classList.remove('landing');
