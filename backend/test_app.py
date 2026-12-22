@@ -1,4 +1,5 @@
 """Run from backend with python -m unittest."""
+import json
 import tempfile
 import unittest
 from datetime import datetime, timedelta
@@ -23,18 +24,12 @@ class BackendTest(unittest.TestCase):
         self.addCleanup(setattr, app.app, "static_folder", app.app.static_folder)
         app.app.static_folder = str(self.folder)
         self.clock = patch.object(app, "now", return_value=datetime(2026, 12, 22, 10)).start()
-<<<<<<< HEAD
         patch.object(app, "started", self.clock()).start()
         patch.object(app, "INTERVAL", 1).start()
-        self.ask = patch.object(app.planner, "generate", return_value=None).start()
-        patch.object(app, "cache", {}).start()
-=======
-        patch.object(app, "started_at", self.clock()).start()
-        patch.object(app, "REMIND_AFTER_MIN", 1).start()
+        self.plan = patch.object(app.planner, "generate", return_value=None).start()
         self.ask_patch = patch.object(app.coaching, "ask", return_value=None)
         self.ask = self.ask_patch.start()
-        patch.object(app, "coach_cache", {}).start()
->>>>>>> 04b3a04 (backend: AI coach)
+        patch.object(app, "cache", {}).start()
         with app.app.app_context():
             app.init()
         self.client = app.app.test_client()
@@ -84,9 +79,9 @@ class BackendTest(unittest.TestCase):
         self.assertEqual(self.get("profile"), dict(profile=PROFILE, plan=plan))
         self.assertEqual(self.get("today")["goal_breakdown"], dict(base=2950, heat=400, study=0))
         self.assertIn(self.get("today")["next_scheduled"], plan["schedule"])
-        self.ask.return_value = app.planner.Plan.model_validate(plan)
+        self.plan.return_value = app.planner.Plan.model_validate(plan)
         self.assertEqual(self.post("profile", PROFILE)["source"], "ai")
-        self.ask.return_value.schedule[0].time = "03:00"
+        self.plan.return_value.schedule[0].time = "03:00"
         self.assertEqual(self.post("profile", PROFILE)["source"], "fallback")
         self.ask.reset_mock()
         self.ask.return_value = None
@@ -101,7 +96,7 @@ class BackendTest(unittest.TestCase):
         self.post("sip", {"amount_ml": 100})
         self.clock.return_value += timedelta(minutes=12)
         tip = "It's 31°C. Keep water close during your next study session."
-        with patch.dict("os.environ", OPENAI_API_KEY="test", OPENAI_MODEL="test-model"), \
+        with patch.dict("os.environ", ENABLE_OPENAI="1", OPENAI_API_KEY="test", OPENAI_MODEL="test-model"), \
                 patch.object(app.coaching, "OpenAI") as sdk, \
                 patch.object(app.time, "monotonic", return_value=100) as timer:
             create = sdk.return_value.__enter__.return_value.chat.completions.create
@@ -128,7 +123,7 @@ class BackendTest(unittest.TestCase):
         self.ask.return_value = "word " * 30
         fallback = self.get("coach")
         self.assertIn("30°C", fallback["message"])
-        app.coach_cache.clear()
+        app.cache.clear()
         self.ask_patch.stop()
         with patch.dict("os.environ", OPENAI_API_KEY=""), patch.object(app.coaching, "OpenAI") as sdk:
             self.assertEqual(self.get("coach"), fallback)

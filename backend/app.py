@@ -14,9 +14,9 @@ from flask_cors import CORS
 from pydantic import Field, ValidationError
 
 if __package__:
-    from . import planner
+    from . import coaching, planner
 else:
-    import planner
+    import coaching, planner
 
 ROOT = Path(__file__).resolve().parent
 load_dotenv(ROOT / ".env")
@@ -153,7 +153,6 @@ def saved(until):
 
 @app.get("/api/profile")
 def profile():
-<<<<<<< HEAD
     return saved(now().isoformat())
 
 
@@ -166,29 +165,8 @@ def save():
             "INSERT INTO profile VALUES(NULL,?,?,?)",
             (now().isoformat(), p.model_dump_json(), json.dumps(plan)),
         )
-=======
-    row = db().execute("SELECT * FROM profile ORDER BY id DESC LIMIT 1").fetchone()
-    if not row:
-        return {"profile": None, "plan": None}
-    return {"profile": json.loads(row["profile_json"]), "plan": json.loads(row["plan_json"])}
-
-
-coach_cache = {}
-coach_lock = Lock()
-
-
-@app.post("/api/profile")
-def save_profile():
-    data = body()
-    if not coaching.valid_profile(data):
-        return {"error": "Invalid lifestyle profile"}, 400
-    plan = coaching.make_plan(data)
-    with db() as conn:
-        conn.execute("""INSERT INTO profile(created_at, profile_json, plan_json)
-                        VALUES (?, ?, ?)""", (now().isoformat(), json.dumps(data), json.dumps(plan)))
-    with coach_lock:
-        coach_cache.clear()
->>>>>>> 04b3a04 (backend: AI coach)
+    with lock:
+        cache.clear()
     return plan
 
 
@@ -325,36 +303,14 @@ cache = {}
 
 @app.get("/api/coach")
 def coach():
-<<<<<<< HEAD
     with lock:
         context = profile()
         state = today()
         key = (context, state["last_sip_at"], state["studying"], state["goal_ml"])
         if cache.get("key") != key or time.monotonic() >= cache["expires"]:
-            message = planner.coach(dict(context, today=state))
+            message = coaching.tip(state, context)
             cache.update(key=key, message=message, expires=time.monotonic() + 60)
         return {"message": cache["message"]}
-=======
-    # Simultaneous dashboard refreshes share a single OpenAI request.
-    with coach_lock:
-        if time.monotonic() >= coach_cache.get("expires", 0):
-            message = coaching.tip(today(), profile())
-            coach_cache.update(message=message, expires=time.monotonic() + 60)
-        return {"message": coach_cache["message"]}
-
-
-def local_ip():
-    try:
-        # Ask the OS which interface it would use. No packet is sent.
-        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
-            sock.connect(("8.8.8.8", 80))
-            return sock.getsockname()[0]
-    except OSError:
-        try:
-            return socket.gethostbyname(socket.gethostname())
-        except OSError:
-            return "127.0.0.1"
->>>>>>> 04b3a04 (backend: AI coach)
 
 
 if __name__ == "__main__":

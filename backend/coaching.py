@@ -77,13 +77,13 @@ def fallback(data):
 
 def ask(instructions, data, as_json=False):
     key = os.getenv("OPENAI_API_KEY")
-    model = os.getenv("OPENAI_MODEL")
-    if not key or not model:
+    model = os.getenv("OPENAI_MODEL", "gpt-4.1-mini")
+    if os.getenv("ENABLE_OPENAI", "1") != "1" or not key or not key.strip() or not model:
         return None
     try:
-        with OpenAI(api_key=key, timeout=15, max_retries=0) as client:
+        with OpenAI(api_key=key, timeout=30, max_retries=0) as client:
             response = client.chat.completions.create(
-                model=model, response_format={"type": "json_object" if as_json else "text"},
+                model=model, store=False, response_format={"type": "json_object" if as_json else "text"},
                 messages=[{"role": "system", "content": instructions},
                           {"role": "user", "content": json.dumps(data)}])
             return response.choices[0].message.content

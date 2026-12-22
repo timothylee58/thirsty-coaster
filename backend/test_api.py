@@ -91,7 +91,7 @@ class TestCoaster(unittest.TestCase):
         self.assertEqual(self.client.get("/api/sips?date=bad").status_code, 400)
 
     def test_coach(self):
-        with patch("planner.generate", return_value=None) as call:
+        with patch("coaching.ask", return_value=None) as call:
             for _ in range(2):
                 self.assertLess(len(app.coach()["message"].split()), 30)
             self.assertEqual(call.call_count, 1)
@@ -104,15 +104,21 @@ class TestCoaster(unittest.TestCase):
         plan = fixture["plan"]
         plan.pop("source")
         message = {"message": "Take a break between classes."}
-        outputs = iter([plan, message])
+
 
         def respond(request, **kwargs):
+            if request.url.path == "/v1/chat/completions":
+                return httpx.Response(200, request=request, json={
+                    "id": "chat_local", "object": "chat.completion", "created": 1,
+                    "model": "gpt-4.1-mini", "choices": [{"index": 0, "finish_reason": "stop",
+                    "message": {"role": "assistant", "content": message["message"]}}],
+                })
             return httpx.Response(200, request=request, json={
                 "id": "resp_test", "object": "response", "created_at": 1,
                 "model": "gpt-4.1-mini", "status": "completed",
                 "output": [{"id": "msg_test", "type": "message", "role": "assistant",
                             "status": "completed", "content": [{"type": "output_text",
-                            "annotations": [], "text": json.dumps(next(outputs))}]}],
+                            "annotations": [], "text": json.dumps(plan)}]}],
             })
 
         send.side_effect = respond
@@ -121,9 +127,9 @@ class TestCoaster(unittest.TestCase):
         self.assertEqual(self.client.get("/api/profile").json["plan"], result)
         self.assertEqual(self.client.get("/api/coach").json, message)
         self.assertEqual(send.call_count, 2)
-        for call in send.call_args_list:
+        for call, endpoint in zip(send.call_args_list, ["responses", "chat/completions"]):
             request = call.args[0]
-            self.assertEqual(str(request.url), "https://api.openai.com/v1/responses")
+            self.assertEqual(str(request.url), "https://api.openai.com/v1/" + endpoint)
             self.assertEqual(request.extensions["timeout"]["read"], 30)
             self.assertFalse(json.loads(request.content)["store"])
 
