@@ -103,7 +103,19 @@
       </section>
 
       <section class="panel cup" id="cup" aria-labelledby="cup-title">
-        <div class="glass" aria-hidden="true"><span id="cup-fill"></span></div>
+        <svg class="glass" viewBox="0 0 50 64" aria-hidden="true">
+          <defs>
+            <clipPath id="cup-interior">
+              <path d="M6 6H44L39 55Q39 58 36 58H14Q11 58 11 55Z"/>
+            </clipPath>
+          </defs>
+          <path d="M2 2H48L42.5 56Q42 62 36 62H14Q8 62 7.5 56Z"
+                fill="var(--background-full)" stroke="var(--accent-200)" stroke-width="2" stroke-linejoin="round"/>
+          <g clip-path="url(#cup-interior)">
+            <rect id="cup-fill" x="6" y="6" width="38" height="52" fill="var(--accent-500)"/>
+          </g>
+          <path d="M12 13L14 32" stroke="var(--accent-200)" stroke-width="3" stroke-linecap="round"/>
+        </svg>
         <h2 id="cup-title">In your cup</h2>
         <output class="goal-total" id="cup-reading" aria-labelledby="cup-title">—</output>
       </section>
