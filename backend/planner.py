@@ -52,12 +52,12 @@ class Message(BaseModel):
 
 
 def generate(task, data, schema):
-    if os.getenv("ENABLE_OPENAI") != "1" or not os.getenv("OPENAI_API_KEY"):
+    if os.getenv("ENABLE_OPENAI", "1") != "1" or not os.getenv("OPENAI_API_KEY", "").strip():
         return None
     try:
         from openai import OpenAI
 
-        client = OpenAI(timeout=7, max_retries=0)
+        client = OpenAI(timeout=30, max_retries=0)
         return client.responses.parse(
             model=os.getenv("OPENAI_MODEL", "gpt-4.1-mini"),
             store=False,

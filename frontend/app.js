@@ -1,4 +1,5 @@
 const USE_MOCK = false; // Set to true for the standalone fixture demo.
+const AI_TIMEOUT_MS = 40000; // Allow Flask time to return a fallback after the 30s provider timeout.
 const $ = id => document.getElementById(id);
 const dayFormat = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Singapore' });
 const shortDate = new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Asia/Singapore' });
@@ -45,6 +46,9 @@ async function api(name, {query = '', body, timeout = 5000} = {}) {
     });
     if (!response.ok) throw new Error(name + ' failed');
     return await response.json();
+  } catch (error) {
+    if (error.name === 'TypeError' || error.name === 'AbortError') connection(false);
+    throw error;
   } finally {
     clearTimeout(timer);
   }
@@ -153,11 +157,58 @@ let settle;
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const trail = $('pip-trail');
 const panels = [...document.querySelectorAll('.dashboard > .panel')];
-let walkFrame, restartWalk;
+let walkFrame, restartWalk, drag;
+let x, y, side, direction, crossing, lastLane, lastTime, home, restUntil;
+const clamp = (v, low, high) => Math.max(low, Math.min(high, v));
+const board = document.querySelector('.dashboard');
 
-function park() {
+// Use the padded edges of cards and the open bands between complete rows.
+// The artwork occupies the middle 70% of each transparent sprite frame.
+function paths() {
+  const area = board.getBoundingClientRect();
+  const margin = area.left;
+  const size = margin >= 100 ? 112 : margin >= 52 ? 88 : margin >= 36 ? 72 : 58;
+  const inset = Math.min(64, Math.max(size * .36, margin * .55));
+  const left = Math.max(size * .36, area.left - margin + inset);
+  const right = document.documentElement.clientWidth - left;
+  const gap = parseFloat(getComputedStyle(board).rowGap);
+  const min = Math.max(size / 2, area.top - gap / 2);
+  const max = Math.min(innerHeight - size / 2, area.bottom + gap / 2);
+  const rows = panels.map(el => el.getBoundingClientRect());
+  const lanes = rows.map(r => r.top - gap / 2).concat(area.bottom + gap / 2)
+    .filter(line => line >= min && line <= max &&
+      rows.every(r => line <= r.top - gap / 2 + 1 || line >= r.bottom + gap / 2 - 1));
+  return {left, right, min, max, lanes, size};
+}
+
+function nearest(path) {
+  const {left, right, min, max, lanes} = path;
+  const candidates = [left, right].map(edge => ({x: edge, y: clamp(y, min, max)}));
+  for (const line of lanes) candidates.push({x: clamp(x, left, right), y: line, lane: true});
+  const distance = p => Math.hypot(p.x - x, p.y - y);
+  return candidates.sort((a,b) => distance(a) - distance(b))[0];
+}
+
+function draw(size) {
+  trail.style.width = size + 'px';
+  trail.style.height = size * .975 + 'px';
+  trail.style.transform = `translate3d(${x - size / 2}px,${y - size * .4875}px,0) scaleX(${side})`;
+}
+
+let impact, recovery, streakMark;
+function stop() {
+  impact?.cancel();
+  clearTimeout(recovery);
+  streakMark?.remove();
+  trail.classList.remove('dizzy', 'splat', 'stuck', 'peeling');
+  trail.querySelectorAll('.spray').forEach(drop => drop.remove());
   cancelAnimationFrame(walkFrame);
   clearTimeout(restartWalk);
+}
+function park() {
+  stop();
+  drag = home = null;
+  trail.classList.remove('resting', 'dragging', 'flying', 'landing', 'returning');
   trail.hidden = true;
   pip.classList.remove('walking');
 }
@@ -166,60 +217,303 @@ function stroll() {
   park();
   if (document.hidden || reducedMotion.matches || $('lifestyle').open ||
       !['idle', 'waiting'].includes(pip.dataset.mood)) return;
-
-  const box = pip.getBoundingClientRect();
-  let y = Math.max(28, Math.min(innerHeight - 28, box.top + box.height / 2));
-  let side = 1, direction = -1, crossing = null, fraction = 0, last = performance.now();
-  let lastLane = null;
+  const path = paths();
+  y = clamp(pip.getBoundingClientRect().top + pip.offsetHeight / 2, path.min, path.max);
+  x = path.right;
+  side = 1;
+  direction = -1;
+  crossing = lastLane = null;
+  restUntil = 0;
   pip.classList.add('walking');
   trail.hidden = false;
+  lastTime = performance.now();
+  step(lastTime);
+}
 
-  function step(t) {
-    const dt = Math.min((t - last) / 1000, .05);
-    last = t;
-    const board = document.querySelector('.dashboard').getBoundingClientRect();
-    const margin = Math.min(board.left, document.documentElement.clientWidth - board.right);
-    const inset = Math.min(44, Math.max(16, margin / 2));
-    const left = board.left - margin + inset;
-    const right = board.right + margin - inset;
-    // Measure the actual rows so resizing, reminders and new sips move the path too.
-    const rects = panels.map(panel => panel.getBoundingClientRect());
-    const lanes = rects.map(r => r.top - 20).concat(Math.max(...rects.map(r => r.bottom)) + 20)
-      .filter(line => line > 22 && line < innerHeight - 22 &&
-        rects.every(r => line <= r.top - 19 || line >= r.bottom + 19));
+function step(t) {
+  const dt = Math.min((t - lastTime) / 1000, .05);
+  lastTime = t;
+  const path = paths();
+  const {left, right, min, max, lanes, size} = path;
+  if (home) {
+    if (home.lane ? !lanes.includes(home.y) : ![left,right].includes(home.x) || home.y < min || home.y > max)
+      home = nearest(path);
+    const dx = home.x - x, dy = home.y - y;
+    const fraction = Math.min(1, dt * (trail.classList.contains('dizzy') ? 175 : 320) / (Math.hypot(dx,dy) || .01));
+    side = dx > 0 ? -1 : 1;
+    x += dx * fraction;
+    y += dy * fraction;
+    if (fraction === 1) {
+      side = x < (left + right) / 2 ? -1 : 1;
+      crossing = home.lane ? y : null;
+      lastLane = null;
+      home = null;
+      restUntil = t + (trail.classList.contains('dizzy') ? 260 : 1600);
+      trail.classList.replace('returning','resting');
+    }
+  } else {
     if (crossing !== null && !lanes.includes(crossing)) {
-      // A scroll removed the path. Resume along the nearer edge.
-      if (fraction > .5) side *= -1;
+      side = x < (left + right) / 2 ? -1 : 1;
       crossing = null;
     }
+    if (t >= restUntil) trail.classList.remove('resting');
+    const advance = t >= restUntil ? dt : 0;
     if (crossing === null) {
-      y = Math.min(innerHeight - 24, Math.max(24, y + direction * dt * 70));
-      if (y <= 24 || y >= innerHeight - 24) {
+      x = side > 0 ? right : left;
+      y = clamp(y + direction * advance * 76, min, max);
+      const lane = lanes.find(line => Math.abs(line - y) < 4 && line !== lastLane);
+      if (lane !== undefined && advance) y = crossing = lane;
+      else if ((y <= min && direction < 0) || (y >= max && direction > 0)) {
         direction *= -1;
         lastLane = null;
       }
-      const lane = lanes.find(line => Math.abs(line - y) < 4 && line !== lastLane);
-      if (lane !== undefined) {
-        y = crossing = lane;
-        fraction = 0;
-      }
-    }
-    let x = side > 0 ? right : left;
-    if (crossing !== null) {
-      fraction = Math.min(1, fraction + dt / Math.max(3, (right - left) / 115));
-      x -= side * fraction * (right - left);
-      if (fraction === 1) {
+    } else {
+      x = clamp(x - side * advance * 130, left, right);
+      if (x === (side > 0 ? left : right)) {
         side *= -1;
         lastLane = crossing;
         crossing = null;
       }
     }
-    const scale = crossing === null ? Math.min(1.9, Math.max(1, margin / 40)) : 1;
-    trail.style.transform = `translate3d(${x - 20}px,${y - 19.5}px,0) scale(${side * scale},${scale})`;
-    walkFrame = requestAnimationFrame(step);
   }
+  draw(crossing !== null || home ? Math.min(size, 88) : size);
   walkFrame = requestAnimationFrame(step);
 }
+
+// Estimate release velocity from the last part of the gesture only.
+function samplePointer(event) {
+  const samples = drag.samples;
+  samples.push({x:event.clientX, y:event.clientY, t:event.timeStamp});
+  while (samples.length > 2 && samples[1].t < event.timeStamp - 90) samples.shift();
+}
+
+// Squash the outer frame along the collision normal, independent of sprite rotation.
+function squish(nx, ny, speed) {
+  const amount = clamp(speed / 4200, .16, .43);
+  const scale = a => nx ? (1-a) + ' ' + (1+a*.54) : (1+a*.54) + ' ' + (1-a);
+  impact?.cancel();
+  impact = trail.animate([
+    {scale:scale(amount), translate:nx*amount*44 + '% ' + ny*amount*44 + '%'},
+    {scale:scale(-.12), translate:'0% 0%', offset:.62},
+    {scale:'1 1', translate:'0% 0%'}
+  ], {duration:210, easing:'ease-out'});
+}
+
+function land(dizzy) {
+  trail.classList.remove('flying', 'splat');
+  trail.classList.add('landing');
+  if (dizzy) {
+    trail.classList.add('dizzy');
+    recovery = setTimeout(() => trail.classList.remove('dizzy'), 4100);
+  }
+}
+
+function splat(size) {
+  impact?.cancel();
+  trail.classList.replace('flying', 'splat');
+  trail.style.setProperty('--tilt', '0deg');
+  const width = document.documentElement.clientWidth;
+  const center = clamp(x, size * .94, width - size * .94);
+  trail.style.setProperty('--pool-shift', (center - x) * side + 'px');
+
+  // Each bead arcs out, skips once, then accelerates back into the pool.
+  for (let i = 0; i < 16; i++) {
+    const drop = document.createElement('span');
+    drop.className = 'spray';
+    drop.setAttribute('aria-hidden', 'true');
+    const diameter = size * (.055 + Math.random() * .09);
+    drop.style.width = diameter + 'px';
+    const reach = size * (.65 + Math.random() * 2.5);
+    const height = size * (.5 + Math.random() * 1.85);
+    const sign = i % 2 ? 1 : -1;
+    const frames = [];
+    for (let j = 0; j <= 40; j++) {
+      const t = j / 40;
+      const u = Math.min(1, t / .65);
+      const arc = Math.min(1, u * 1.5);
+      const skip = Math.max(0, u * 3 - 2);
+      const rise = height * (4 * arc * (1-arc) + .6 * skip * (1-skip));
+      const raw = x + sign * reach * u;
+      const edge = clamp(raw, diameter, width - diameter);
+      const reflected = edge + (edge - raw) * .6;
+      const pull = Math.pow(Math.max(0, (t-.65)/.35), 2);
+      const dx = reflected + (center-reflected)*pull - x;
+      frames.push({transform:'translate(' + dx*side + 'px,' + (-rise) + 'px) scale(' + (1-pull) + ')'});
+    }
+    trail.append(drop);
+    drop.animate(frames, {duration:850 + Math.random()*240, fill:'forwards'}).onfinish = () => drop.remove();
+  }
+}
+
+function stickToWall(wall, size) {
+  impact?.cancel();
+  side = -wall;
+  trail.style.setProperty('--tilt', '0deg');
+  trail.classList.replace('flying', 'stuck');
+  streakMark?.remove();
+  const mark = document.createElement('span');
+  streakMark = mark;
+  mark.className = 'pip-wet';
+  mark.setAttribute('aria-hidden', 'true');
+  mark.style[wall < 0 ? 'left' : 'right'] = '0';
+  trail.before(mark);
+
+  const start = performance.now();
+  const contact = clamp(y, size * .55, innerHeight - size * .55);
+  const distance = Math.min(210, innerHeight * .26, innerHeight - contact - size * .55);
+  mark.style.top = contact - size * .23 + 'px';
+  function slide(now) {
+    const elapsed = now - start;
+    const progress = clamp((elapsed - 420) / 2100, 0, 1);
+    const peel = clamp((elapsed - 2520) / 410, 0, 1);
+    const travel = distance * progress ** 1.65;
+    mark.style.height = size * .42 + travel + 'px';
+    if (peel && !trail.classList.contains('peeling')) {
+      trail.classList.add('peeling');
+      mark.animate([{opacity:.68}, {opacity:0}], {duration:1500, fill:'forwards'})
+        .onfinish = () => mark.remove();
+    }
+    const inset = size * (.23 + .66 * peel ** 2);
+    x = wall < 0 ? inset : document.documentElement.clientWidth - inset;
+    y = Math.min(innerHeight - size * .5, contact + travel - size * .34 * Math.sin(Math.PI * peel));
+    draw(size);
+    if (peel < 1) {
+      walkFrame = requestAnimationFrame(slide);
+    } else {
+      trail.classList.remove('stuck', 'peeling');
+      land(true);
+    }
+  }
+  slide(start);
+}
+
+function fling(vx, vy) {
+  const speed = Math.hypot(vx, vy);
+  const sideways = Math.abs(vx) >= 1900 && Math.abs(vx) > 1.4 * Math.abs(vy);
+  const limit = Math.min(1, 2400 / speed);
+  vx *= limit;
+  vy *= limit;
+  let spin = (Math.sign(vx) || 1) * Math.min(1050, 450 + speed * .3);
+  let angle = 0, pauseUntil = 0;
+  let previous = performance.now();
+  trail.classList.add('flying');
+
+  function tumble(now) {
+    const dt = Math.min(.033, (now - previous) / 1000);
+    previous = now;
+    if (now < pauseUntil) {
+      walkFrame = requestAnimationFrame(tumble);
+      return;
+    }
+    const {size} = paths();
+    const radius = size * .45;
+    const right = document.documentElement.clientWidth - radius;
+    const floor = innerHeight - radius;
+    vy += 2350 * dt;
+    x += vx * dt;
+    y += vy * dt;
+    angle += spin * dt;
+    if ((x <= radius && vx < 0) || (x >= right && vx > 0)) {
+      if (sideways && y < floor) return stickToWall(Math.sign(vx), size);
+      squish(Math.sign(vx), 0, Math.abs(vx));
+      pauseUntil = now + 48;
+      vx *= -.72;
+      spin *= -.85;
+    }
+    if (y <= radius && vy < 0) {
+      squish(0, -1, -vy);
+      pauseUntil = now + 48;
+      vy *= -.65;
+    }
+    x = clamp(x, radius, right);
+    y = clamp(y, radius, floor);
+    draw(size);
+    trail.style.setProperty('--tilt', (angle % 360 + 540) % 360 - 180 + 'deg');
+    if (y === floor && vy > 0) {
+      if (speed >= 2200) return splat(size);
+      if (vy < 430) return land(speed >= 1250);
+      squish(0, 1, vy);
+      pauseUntil = now + 48;
+      vy *= -.48;
+      vx *= .68;
+      spin *= .68;
+    }
+    walkFrame = requestAnimationFrame(tumble);
+  }
+  walkFrame = requestAnimationFrame(tumble);
+}
+
+function movePip(event) {
+  if (!drag || event.pointerId !== drag.id) return;
+  samplePointer(event);
+  if (!drag.moved && Math.hypot(event.clientX-drag.startX, event.clientY-drag.startY) < 4) return;
+  drag.moved = true;
+  pip.classList.add('walking');
+  trail.hidden = false;
+  trail.classList.add('dragging');
+  const size = paths().size;
+  const next = clamp(event.clientX - drag.dx, size*.36, innerWidth - size*.36);
+  if (Math.abs(next-x) > 1) side = next > x ? -1 : 1;
+  x = next;
+  y = clamp(event.clientY - drag.dy, size/2, innerHeight - size/2);
+  draw(size);
+}
+
+// Give the pointer a moment to catch a moving sprite.
+trail.onpointerenter = event => {
+  if (event.pointerType === 'mouse' && !drag && !home) {
+    restUntil = performance.now() + 1800;
+    trail.classList.add('resting');
+  }
+};
+for (const target of [pip, trail]) {
+  target.onpointerdown = event => {
+    if (event.button !== 0 || drag || reducedMotion.matches) return;
+    stop();
+    const box = target.getBoundingClientRect();
+    x = box.left + box.width / 2;
+    y = box.top + box.height / 2;
+    side ||= 1;
+    direction ||= -1;
+    drag = {id:event.pointerId, startX:event.clientX, startY:event.clientY,
+            dx:event.clientX-x, dy:event.clientY-y, moved:false, samples:[]};
+    samplePointer(event);
+    target.setPointerCapture(event.pointerId);
+    event.preventDefault();
+  };
+  target.onpointermove = movePip;
+  target.onpointerup = target.onlostpointercapture = event => {
+    if (!drag || drag.id !== event.pointerId) return;
+    const {moved, samples} = drag;
+    const last = samples[samples.length - 1];
+    const fresh = event.type === 'pointerup' && event.timeStamp - last.t < 85;
+    samplePointer(event);
+    const first = samples[0];
+    const seconds = Math.max(.016, (event.timeStamp - first.t) / 1000);
+    const vx = (event.clientX - first.x) / seconds;
+    const vy = (event.clientY - first.y) / seconds;
+    drag = null;
+    if (!moved) return greet();
+    trail.classList.remove('dragging','resting');
+    trail.classList.add('returning');
+    if (fresh && Math.hypot(vx, vy) >= 550) return fling(vx, vy);
+    trail.style.setProperty('--tilt', '0deg');
+    trail.classList.add('landing');
+  };
+  target.onclick = event => {
+    if (!event.detail || reducedMotion.matches) greet();
+  };
+}
+
+// Keep the drop point fixed until both feet settle, then measure the current layout.
+trail.addEventListener('animationend', event => {
+  if (event.animationName === 'pool-reform' && trail.classList.contains('splat')) return land(true);
+  if (event.animationName !== 'pip-land' || !trail.classList.contains('landing')) return;
+  trail.classList.remove('landing');
+  home = nearest(paths());
+  lastTime = performance.now();
+  walkFrame = requestAnimationFrame(step);
+});
 
 function scheduleWalk() {
   park();
@@ -236,15 +530,15 @@ function greet() {
   pip.classList.add('greeting');
   settle = setTimeout(() => pip.classList.remove('greeting'), 1250);
 }
-pip.onclick = greet;
+
 function renderToday(old) {
   const mood = today.lifted ? 'lifted' : today.intake_ml >= today.goal_ml ? 'happy'
     : today.remind ? 'waiting' : 'idle';
   if (pip.dataset.mood !== mood) {
     pip.dataset.mood = mood;
-    scheduleWalk();
+    if (!drag && !trail.classList.contains('returning')) scheduleWalk();
   }
-  if (old && (today.intake_ml > old.intake_ml ||
+  if (!drag && !trail.classList.contains('returning') && old && (today.intake_ml > old.intake_ml ||
       (mood === 'happy' && old.intake_ml < old.goal_ml))) greet();
 
   const data = today;
@@ -286,7 +580,6 @@ function renderToday(old) {
   syncTimer(data);
   set('goal-title', data.goal_ml > data.goal_breakdown.base ? 'Why today’s goal is higher' : 'Today’s goal');
   set('goal-total', number(data.goal_ml));
-  set('base-label', data.has_plan ? 'Your plan base' : 'Daily base');
   set('heat-detail', temp);
   set('study-detail', duration(data.study_minutes));
   for (const name of ['base', 'heat', 'study']) {
@@ -352,22 +645,28 @@ $('study-toggle').onclick = async () => {
     $('study-toggle').disabled = !connected;
   }
 };
+let lastCoachMessage;
 async function loadCoach() {
   if (!connected) return;
   try {
-    const coach = await api('coach', { timeout: 10000 });
+    const coach = await api('coach', { timeout: AI_TIMEOUT_MS });
     if (!coach.message) throw new Error('No message');
-    set('coach-message', coach.message);
+    lastCoachMessage = coach.message;
+    set('coach-message', lastCoachMessage);
   } catch {
-    set('coach-message', 'Your sips still count while the coach is offline. Check the log after you put your cup down.');
+    if (!lastCoachMessage) set('coach-message', 'Waiting for your coach to reconnect…');
   }
 }
 
 // Plan generation stays on the server in live mode. No API keys in the page.
+let profileRequest = 0;
 async function loadProfile() {
+  if (form.hasAttribute('aria-busy')) return;
+  const request = ++profileRequest;
   lastProfileUpdate = Date.now();
   try {
     const result = await api('profile');
+    if (request !== profileRequest) return;
     const profileWasRemoved = !!plan && !result.plan;
     profile = result.profile;
     plan = result.plan;
@@ -375,25 +674,37 @@ async function loadProfile() {
     if ((!profileLoaded || profileWasRemoved) && !plan && !$('lifestyle').open) openProfile();
     profileLoaded = true;
   } catch {
+    if (request !== profileRequest) return;
     profileLoaded = false;
     if (!plan) set('rationale', 'Your plan is unavailable. Today’s intake is still being tracked.');
   }
 }
+function centerNextDrink(schedule) {
+  const active = schedule.querySelector('.next');
+  if (active) schedule.scrollLeft = active.offsetLeft - (schedule.clientWidth - active.offsetWidth) / 2;
+}
+new ResizeObserver(() => centerNextDrink($('schedule'))).observe($('schedule'));
+
 function renderPlan(reveal = false) {
   set('plan-base', plan ? number(plan.base_goal_ml) + ' ml base' : '');
   set('rationale', plan?.rationale || 'Set your usual hours to get a daily drinking schedule.');
   const schedule = $('schedule');
+  const previousNext = schedule.querySelector('.next time')?.dateTime;
+  const scroll = schedule.scrollLeft;
   schedule.replaceChildren();
   $('tips').replaceChildren();
   if (!plan) return;
-  const next = today.next_scheduled;
+  schedule.dataset.wake = 'Wake ' + profile.wake_time;
+  schedule.dataset.sleep = 'Sleep ' + profile.sleep_time;
+  schedule.setAttribute('aria-label', 'Scheduled drinks from ' + profile.wake_time + ' to ' + profile.sleep_time);
+  const next = today?.next_scheduled;
   const events = plan.schedule;
   // Fill dots in order using intake. The server owns the next planned time.
   let cumulative = 0;
   for (const [i, item] of events.entries()) {
     const row = element('li');
     cumulative += item.amount_ml;
-    const logged = today.intake_ml >= cumulative && next?.time !== item.time;
+    const logged = (today?.intake_ml ?? 0) >= cumulative;
     row.classList.toggle('done', logged);
     row.classList.toggle('next', next?.time === item.time);
     if (reveal) {
@@ -406,7 +717,10 @@ function renderPlan(reveal = false) {
     const label = element('time', item.time);
     label.dateTime = item.time;
     row.append(label, dot, element('small', item.amount_ml + ' ml'));
-    if (next?.time === item.time) row.append(element('b', 'Next'));
+    if (next?.time === item.time) {
+      row.setAttribute('aria-current', 'step');
+      row.append(element('b', 'Next'));
+    }
     if (logged) {
       const status = element('span', 'Scheduled amount covered');
       status.className = 'sr-only';
@@ -414,6 +728,8 @@ function renderPlan(reveal = false) {
     }
     schedule.append(row);
   }
+  if (reveal || previousNext !== next?.time) centerNextDrink(schedule);
+  else schedule.scrollLeft = scroll;
   for (const tip of plan.tips) {
     const row = element('li');
     const icon = $('sip-row').content.querySelector('svg').cloneNode(true);
@@ -450,6 +766,7 @@ form.oninput = updateInputs;
 form.onsubmit = async event => {
   event.preventDefault();
   if (form.hasAttribute('aria-busy')) return;
+  ++profileRequest; // Ignore older reads that finish during or after this save.
   const values = Object.fromEntries(new FormData(form));
   for (const key of ['weight_kg', 'exercise_min_per_day', 'study_hours_per_day', 'caffeine_cups']) {
     values[key] = Number(values[key]);
@@ -467,7 +784,7 @@ form.onsubmit = async event => {
       result = fixture.plan;
       profile = fixture.profile;
     } else {
-      result = await api('profile', {body: values, timeout: 15000});
+      result = await api('profile', {body: values, timeout: AI_TIMEOUT_MS});
     }
     if (!result || !result.base_goal_ml || !Array.isArray(result.schedule) || !Array.isArray(result.tips)) throw new Error();
     plan = result;
@@ -593,18 +910,18 @@ async function sipsFor(day) {
   return samples;
 }
 async function selectDay(day, cached) {
-  selectedDay = day;
   const request = ++previousSelection;
-  const row = historyDays.find(item => item.date === day);
-  for (const cell of $('days').children) cell.setAttribute('aria-pressed', cell.dataset.date === day);
-  set('selected-date', dayLabel(day));
-  set('selected-volume', number(row.intake_ml) + ' / ' + number(row.goal_ml) + ' ml');
   set('selected-status', cached ? '' : 'Loading sips…');
-  $('selected-sips').replaceChildren();
-  $('chart').hidden = true;
   try {
     const sips = cached || await sipsFor(day);
-    if (request !== previousSelection) return; // A slower request for an earlier selection finished last.
+    if (request !== previousSelection) return;
+    selectedDay = day;
+    const row = historyDays.find(item => item.date === day);
+    for (const cell of $('days').children) cell.setAttribute('aria-pressed', cell.dataset.date === day);
+    set('selected-date', dayLabel(day));
+    set('selected-volume', number(row.intake_ml) + ' / ' + number(row.goal_ml) + ' ml');
+    $('chart').hidden = true;
+    $('offline-plot').hidden = true;
     set('selected-status', sips.length ? '' : 'No sips logged on this day.');
     renderSips('selected-sips', sips);
     if (sips.length) drawChart(sips);

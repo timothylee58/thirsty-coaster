@@ -23,7 +23,9 @@ Omit `--once 120` for interactive lift and return. Enter a lower volume to simul
 
 Copy backend/.env.example to backend/.env to change server settings. The simulator reads PORT from the shell or accepts --url. All dates use Singapore local time. The goal and scheduled volumes are general demo estimates.
 
-The default planner and coach run locally. Optional remote generation requires ENABLE_OPENAI=1 and OPENAI_API_KEY in the server environment, then a restart. That sends the profile including notes, plan and current readings to OpenAI. Leave it off for local-only use. The server checks structured responses and falls back to local rules on errors. Coach suggestions are cached for up to 60 seconds.
+OpenAI is the default provider for both the lifestyle plan and coach. To enable remote generation, set `OPENAI_API_KEY` in the server environment or an untracked `backend/.env` and restart Flask. The default model is `gpt-4.1-mini`. Override it with `OPENAI_MODEL`. With a key, plan generation sends the profile including notes to OpenAI. The coach also sends the plan and current readings.
+
+For local-only use, set `ENABLE_OPENAI=0` or leave the key unset. Missing credentials, provider errors, timeouts and invalid responses use local rules. The SDK timeout is 30 seconds with no retries. The dashboard allows 40 seconds for either request. Coach suggestions are cached for up to 60 seconds.
 
 ## Tests
 

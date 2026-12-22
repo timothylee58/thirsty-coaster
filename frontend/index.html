@@ -93,7 +93,7 @@
         </div>
         <dl>
           <div class="base">
-            <dt><svg aria-hidden="true"><use href="assets/icons.svg#base"/></svg><span id="base-label">Daily base</span></dt>
+            <dt><svg aria-hidden="true"><use href="assets/icons.svg#base"/></svg><span id="base-label">Your plan base</span></dt>
             <dd id="base">…</dd>
           </div>
           <div class="heat">
@@ -163,7 +163,7 @@
           <button type="button" class="pill outline" id="edit" aria-haspopup="dialog">Edit lifestyle</button>
         </div>
         <p class="plan-summary"><strong id="plan-base"></strong> <span id="rationale"></span></p>
-        <ol id="schedule" aria-label="Scheduled drinks"></ol>
+        <ol id="schedule" tabindex="0" aria-label="Scheduled drinks"></ol>
         <ul id="tips"></ul>
       </section>
 
@@ -253,14 +253,38 @@
       </div>
       <p class="text-caption-1-medium" id="privacy"></p>
       <p id="form-error" role="alert" hidden></p>
-      <button type="submit" id="build" class="pill">
+      <button type="submit" id="build" class="pill" aria-live="polite">
         <svg aria-hidden="true"><use href="assets/icons.svg#drop"/></svg><span>Build my plan</span>
       </button>
       <p class="text-caption-1-medium disclaimer">General wellness guidance, not medical advice.</p>
     </form>
   </dialog>
 
-  <div id="pip-trail" hidden aria-hidden="true"></div>
+  <button type="button" id="pip-trail" hidden aria-label="Pip. Drag to move, or tap to call back" title="Drag Pip or tap to call back">
+    <svg class="puddle" aria-hidden="true" viewBox="0 0 240 48">
+      <path fill="url(#water)" stroke="var(--accent-200)" stroke-width="2" d="M5 28Q1 20 34 18T68 10Q81 3 110 5T159 5Q178 6 180 13T216 20Q253 28 219 34T163 39Q113 51 75 40Q12 41 5 28Z"/>
+      <path fill="none" stroke="var(--text-primary)" stroke-linecap="round" stroke-width="4" d="M35 27l19-2m8-2 3-1"/>
+      <path fill="none" stroke="var(--background-full)" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" d="M94 15l10 6-10 4m52-10-10 6 10 4m-32 5q6-6 12 0"/>
+    </svg>
+    <span class="pip-stars" aria-hidden="true"><i></i><i></i><i></i></span>
+    <svg class="carried" aria-hidden="true" viewBox="0 0 160 156" fill="var(--accent-500)">
+      <g stroke="var(--accent-200)" stroke-width="2">
+        <path class="kick" d="M58 110l-3 19c-22 0-18 16 3 14q11-1 12-11l3-22Z"/>
+        <path class="kick" d="M102 110l3 19c22 0 18 16-3 14q-11-1-12-11l-3-22Z"/>
+        <path d="M43 81C20 48 9 75 40 95M117 81C140 48 151 75 120 95"/>
+        <path fill="url(#water)" d="M95 13C78 33 122 44 124 80C127 111 105 123 79 123C51 123 31 108 34 81C38 51 64 46 80 21C85 14 90 11 95 13Z"/>
+      </g>
+      <g fill="var(--background-full)">
+        <ellipse cx="78" cy="104" rx="7" ry="9"/>
+        <circle cx="60" cy="81" r="12"/><circle cx="95" cy="81" r="12"/>
+        <path d="M51 62q7-7 15-4m21 0q9-3 16 4" fill="none" stroke="var(--background-full)" stroke-width="4" stroke-linecap="round"/>
+      </g>
+      <g fill="var(--text-primary)">
+        <circle cx="57" cy="77" r="4.5"/><circle cx="92" cy="77" r="4.5"/>
+        <ellipse cx="74" cy="43" rx="4" ry="9" transform="rotate(42 74 43)"/>
+      </g>
+    </svg>
+  </button>
   <template id="sip-row">
     <li>
       <svg aria-hidden="true"><use href="assets/icons.svg#drop"/></svg>

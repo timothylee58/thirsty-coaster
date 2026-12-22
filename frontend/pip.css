@@ -72,9 +72,17 @@
 #pip-trail {
   position: fixed;
   inset: 0 auto auto 0;
-  width: 40px;
-  height: 39px;
-  pointer-events: none;
+  width: 100%;
+  height: 100%;
+  max-width: 116px;
+  max-height: 113px;
+  clip-path: inset(5% 15% 12% 15% round 35%);
+  touch-action: none;
+  user-select: none;
+  cursor: grab;
+  border: 0;
+  padding: 0;
+  background: none;
   z-index: 2;
   will-change: transform;
 }
@@ -87,9 +95,23 @@
   animation: stride .62s steps(8) infinite;
 }
 @media (prefers-reduced-motion: no-preference) {
-  .dashboard { row-gap: 2.5rem; }
-  #main { padding-block-start: 2.5rem; }
-  #reminder { margin-block-end: 2.5rem; }
+  .dashboard { row-gap: var(--walk-gap); }
+  #main {
+    --walk-gap: 64px;
+    inline-size: min(70rem, 100% - 104px);
+    padding-block: var(--walk-gap);
+  }
+  #reminder { margin-block-end: var(--walk-gap); }
+  @media (max-width: 68rem) {
+    #main { --walk-gap: 52px; inline-size: calc(100% - 72px); }
+  }
+  @media (max-width: 48rem) {
+    #main { inline-size: min(34rem, 100% - 56px); --walk-gap: 44px; }
+  }
+  @media (max-width: 25rem) {
+    #main { inline-size: calc(100% - 48px); }
+    #main .panel { padding-inline: .875rem; }
+  }
   #pip.walking .jump { visibility: hidden; }
   #pip:not(.greeting) .eyes { animation: blink 4.4s infinite, glance 8s ease-in-out infinite; }
   #pip:not(.greeting) .body { animation: breathe 3s ease-in-out infinite, lean 8s ease-in-out infinite; }
@@ -115,4 +137,175 @@
   0%,58%,79%,100% { rotate: 0deg; }
   64%,74% { rotate: -38deg; }
   69% { rotate: -8deg; }
+}
+
+#pip-trail.dragging { cursor: grabbing; opacity: .94; }
+#pip-trail.returning { pointer-events: none; opacity: .32; }
+#pip-trail.dragging::before, #pip-trail.resting::before { animation-play-state: paused; }
+#pip-trail:focus-visible { background: var(--background-secondary-default); }
+#pip { touch-action: none; cursor: grab; }
+body:has(#pip-trail.returning) :is(.panel > :not(.ripples), .header-inner, #reminder) {
+  position: relative;
+  z-index: 3;
+}
+
+#pip-trail .carried { display: none; }
+#pip-trail:is(.dragging, .flying, .landing) { clip-path: none; }
+#pip-trail:is(.dragging, .flying, .landing)::before { display: none; }
+#pip-trail:is(.dragging, .flying, .landing) .carried {
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  transform-origin: 50% 91%;
+}
+:is(.dragging, .flying) .kick {
+  transform-box: fill-box;
+  transform-origin: 50% 0%;
+  animation: pip-kick 145ms ease-in-out infinite alternate;
+}
+:is(.dragging, .flying) .kick + .kick { animation-direction: alternate-reverse; }
+@keyframes pip-kick {
+  from { transform: rotate(-26deg) translateY(-5px); }
+  to { transform: rotate(26deg) translateY(2px); }
+}
+#pip-trail.flying { opacity: .9; }
+#pip-trail.flying .carried {
+  transform-origin: center;
+  rotate: var(--tilt);
+}
+#pip-trail.landing { opacity: .84; }
+#pip-trail.landing .carried { animation: pip-land 480ms ease-in-out; }
+@keyframes pip-land {
+  0% { rotate: var(--tilt, 0deg); transform-origin: center; transform: none; }
+  36% { rotate: 0deg; transform-origin: 50% 91%; }
+  100% { transform: none; }
+  15% { transform: scale(1.16, .76); }
+  43% { transform: translateY(-27%) scale(.92, 1.09); }
+  68% { transform: scale(1.09, .89); }
+  84% { transform: translateY(-6%); }
+}
+
+.pip-stars { display: none; }
+#pip-trail.dizzy { clip-path: inset(-22% 8% 0); }
+#pip-trail.dizzy.returning:not(.landing) { opacity: .72; }
+.dizzy .pip-stars {
+  display: block;
+  position: absolute;
+  inset: -7% 0 auto;
+  height: 100%;
+  pointer-events: none;
+  z-index: 1;
+  animation: stars-fade 4.1s both;
+}
+.pip-stars i {
+  position: absolute;
+  inset: 0 auto auto 42%;
+  width: 16%;
+  aspect-ratio: 1;
+  background: var(--text-warning);
+  clip-path: polygon(50% 0,64% 34%,100% 38%,73% 61%,81% 100%,50% 79%,19% 100%,27% 61%,0 38%,36% 34%);
+  animation: star-orbit 1.14s linear infinite;
+}
+.pip-stars i:nth-child(2) { animation-delay: -.38s; }
+.pip-stars i:nth-child(3) { animation-delay: -.76s; }
+@keyframes star-orbit {
+  0% { transform: translate(-185%,0) rotate(0deg); }
+  12.5% { transform: translate(-131%,-29%) rotate(45deg) scale(.85); }
+  25% { transform: translate(0,-42%) rotate(90deg) scale(.7); }
+  37.5% { transform: translate(131%,-29%) rotate(135deg) scale(.85); }
+  50% { transform: translate(185%,0) rotate(180deg); }
+  62.5% { transform: translate(131%,29%) rotate(225deg) scale(1.1); }
+  75% { transform: translate(0,42%) rotate(270deg) scale(1.2); }
+  87.5% { transform: translate(-131%,29%) rotate(315deg) scale(1.1); }
+  100% { transform: translate(-185%,0) rotate(360deg); }
+}
+@keyframes stars-fade {
+  0%,100% { opacity: 0; }
+  9%,85% { opacity: 1; }
+}
+#pip-trail.dizzy::before {
+  transform-origin: 50% 80%;
+  animation: stride .86s steps(8) infinite, stagger 3.6s ease-in-out;
+}
+@keyframes stagger {
+  10%,30% { rotate: -16deg; }
+  20%,40% { rotate: 15deg; }
+  50%,70% { rotate: -10deg; }
+  60%,80% { rotate: 8deg; }
+  90% { rotate: -4deg; }
+}
+
+#pip-trail .puddle, #pip-trail.splat::before { display: none; }
+#pip-trail.splat {
+  clip-path: none;
+  overflow: visible;
+  opacity: .94;
+}
+#pip-trail.splat .puddle {
+  display: block;
+  position: absolute;
+  width: 180%;
+  height: auto;
+  max-width: none;
+  left: -40%;
+  bottom: 4%;
+  transform-origin: bottom center;
+  animation: pool-reform 1.22s ease-in-out both;
+}
+#pip-trail .spray {
+  position: absolute;
+  left: 50%;
+  top: 86%;
+  translate: -50% -50%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle at 32% 24%, var(--text-primary), var(--accent-200) 19%, var(--accent-500) 65%);
+}
+@keyframes pool-reform {
+  0% { transform: scale(.36, 2.1); }
+  10% { transform: translateX(var(--pool-shift)) scale(1.06, .72); }
+  23% { transform: translateX(var(--pool-shift)) scale(.94, 1.08); }
+  42%, 72% { transform: translateX(var(--pool-shift)) scale(1); }
+  88% { transform: translateX(var(--pool-shift)) scale(.72, 1.28); }
+  100% { transform: scale(.32, 2.05); }
+}
+
+.pip-wet {
+  position: fixed;
+  pointer-events: none;
+  width: 12px;
+  z-index: 1;
+  opacity: .68;
+  border-radius: 50% 45% 40% 55% / 10px;
+  background:
+    radial-gradient(ellipse 2px 5px at 48% 7px, var(--text-primary), transparent),
+    linear-gradient(90deg, transparent, var(--accent-200) 30%, var(--accent-500) 42%, transparent 90%);
+  mask-image: linear-gradient(transparent, currentColor 8px, currentColor 85%, transparent);
+}
+#pip-trail.stuck {
+  clip-path: none;
+  opacity: .96;
+}
+#pip-trail.stuck::before { display: none; }
+#pip-trail.stuck .carried {
+  display: block;
+  width: 100%;
+  height: 100%;
+  transform-origin: 50% 50%;
+  animation: pip-cling 2.52s both;
+}
+#pip-trail.peeling .carried { animation: pip-peel .41s both; }
+@keyframes pip-cling {
+  0% { transform: scale(.42, 1.26) rotate(-10deg); }
+  9% { transform: scale(.81, .93) rotate(-4deg); }
+  20% { transform: scale(.7, 1.02); }
+  65% { transform: scale(.66, 1.1) skewX(4deg); }
+  100% { transform: scale(.61, 1.22) skewX(7deg); }
+}
+@keyframes pip-peel {
+  0% { transform: scale(.61, 1.22) skewX(7deg); }
+  35% { transform: scale(1, .86) rotate(24deg); }
+  67% { transform: scale(1.15, .92) rotate(-13deg); }
+  100% { transform: none; }
 }
