@@ -701,6 +701,23 @@ function updatePipMood() {
   return mood;
 }
 
+function renderCup({ weight_ml, lifted }) {
+  $('cup').classList.toggle('lifted', lifted);
+  // The unloaded coaster can report zero. Keep the last waterline until set down.
+  if (lifted) {
+    set('cup-reading', 'Drinking…');
+    return;
+  }
+
+  const measured = Number.isFinite(weight_ml) && weight_ml >= 0;
+  set('cup-reading', measured ? weight_ml + ' ml' : '—');
+  const level = measured ? Math.min(weight_ml / 500, 1) : 0;
+  const fill = $('cup-fill');
+  // Show the first reading immediately, then animate between measurements.
+  fill.classList.toggle('measured', measured && Boolean(fill.style.transform));
+  fill.style.transform = measured ? 'scaleY(' + level + ')' : '';
+}
+
 function renderToday(old) {
   if (old && (today.intake_ml > old.intake_ml || today.last_sip_at !== old.last_sip_at)) {
     coachWarning = false;
@@ -715,6 +732,7 @@ function renderToday(old) {
   const temp = data.temp_c == null ? '—' : data.temp_c + '°C';
   set('temperature', temp);
   set('humidity', data.humidity == null ? '—' : data.humidity + '%');
+  renderCup(data);
   set('today-date', dayLabel(currentDay));
   $('today-date').dateTime = currentDay;
   set('intake', data.intake_ml);

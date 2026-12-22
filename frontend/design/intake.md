@@ -18,3 +18,6 @@ This pass applies the supplied dashboard sketch and visual rules to the earlier 
 14. The original research references still apply. The sketch fixes the layout.
 15. Plain HTML, CSS, JavaScript, Chart.js via CDN and no build step.
 16. No accounts, deployment, external publication, backend or firmware edits.
+
+### In your cup
+Same audience, dashboard and constraints. Show the current measured volume beside the daily total. A lift replaces the number with “Drinking…”. Assume a 500 ml visual scale and preserve the measured number above it.

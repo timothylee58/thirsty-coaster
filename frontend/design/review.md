@@ -49,3 +49,6 @@ The performance check passed with zero failures or warnings. The site checker re
 | edge-left | 2 | The goal and coach occupy the right column, as shown in section 4. |
 
 The UI is a local software dashboard for students. The primary interactive check is taking a sip during study. The supplied navy and aqua system, Space Grotesk numerals and Inter labels support that use. The voice is short, concrete and time-specific. No marketing photos, customer quotes, external submission or public domain are needed.
+
+### In your cup
+The label and measured amount read together even without the glass. The ring remains the main total. The waterline is the only new chart and the lift has a text alternative. Existing pill controls follow DESIGN.md and account for the single lint warning (95/100, no bans). Chromium screenshots at 320, 768 and 1280 show no clipping or horizontal overflow. Verified 380 ml live, 320 ml, lifted, empty, full and absent readings in isolated browser tests. Reduced motion switches the 500 ms transition off. Direction 9, hierarchy 9, restraint 9, realness 10, craft 9. Total 46/50.

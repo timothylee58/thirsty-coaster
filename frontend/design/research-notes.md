@@ -41,3 +41,6 @@ These findings are from public material reviewed on 22 December 2026. They descr
 **Needs research** — test comprehension with students in Singapore and review the numeric formula with a qualified professional before recommending it for everyday use. Neither study time nor caffeine was established as an exact millilitre adjustment by the sources above.
 
 The review and discussion searches yielded workflow and reliability examples. Public developer and social search produced no useful evidence about this prototype's setup, help, billing or API friction. No private user data was examined.
+
+### Cup display
+Reuse the dashboard research above. Waterllama is primary for reading a serving from a vessel, Gulpo secondary for liquid motion. Keep the existing identity and omit character art, badges and continuous waves.

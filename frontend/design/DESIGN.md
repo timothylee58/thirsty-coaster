@@ -96,3 +96,12 @@ Short, friendly, specific. "Have a glass now — it's 31°C." Not "Please rememb
 ## Dashboard implementation
 
 The earlier direction study included Deep Ocean. This pass uses its quiet contrast and a circular dial the shape of the coaster. The same droplet marks a logged sip. Space Grotesk puts broad numerals at presentation size and Inter keeps the denser time and volume rows legible. The display has one dominant number, with a medium-density log and calendar further down the page. The supplied palette, dimensions and section order take precedence over general landing-page recipes.
+
+### Cup display
+Night Laboratory informs measurement hierarchy only. Keep the palette, typography and panel dimensions above. The ring stays dominant.
+```
+[ intake ring ] [ glass  In your cup       ml ]
+[             ] [ goal breakdown             ]
+[ study       ] [ coach                      ]
+```
+A horizontal waterline moves over 500 ms. Dim the glass during a lift and gently pulse the label. Reduced motion skips both animations.
