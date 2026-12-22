@@ -187,7 +187,7 @@ body:has(#pip-trail.returning) :is(.panel > :not(.ripples), .header-inner, #remi
 }
 
 .pip-stars { display: none; }
-#pip-trail.dizzy { clip-path: inset(-22% 8% 0); }
+#pip-trail.dizzy { clip-path: inset(-24% 4% 0); }
 #pip-trail.dizzy.returning:not(.landing) { opacity: .72; }
 .dizzy .pip-stars {
   display: block;
@@ -198,6 +198,12 @@ body:has(#pip-trail.returning) :is(.panel > :not(.ripples), .header-inner, #remi
   z-index: 1;
   animation: stars-fade 4.1s both;
 }
+.pip-ouch {
+  position: absolute;
+  inset: -12% 0 auto;
+  text-align: center;
+  font: 1.25rem/1 "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
+}
 .pip-stars i {
   position: absolute;
   inset: 0 auto auto 42%;
@@ -207,8 +213,8 @@ body:has(#pip-trail.returning) :is(.panel > :not(.ripples), .header-inner, #remi
   clip-path: polygon(50% 0,64% 34%,100% 38%,73% 61%,81% 100%,50% 79%,19% 100%,27% 61%,0 38%,36% 34%);
   animation: star-orbit 1.14s linear infinite;
 }
-.pip-stars i:nth-child(2) { animation-delay: -.38s; }
-.pip-stars i:nth-child(3) { animation-delay: -.76s; }
+.pip-stars i:nth-of-type(2) { animation-delay: -.38s; }
+.pip-stars i:nth-of-type(3) { animation-delay: -.76s; }
 @keyframes star-orbit {
   0% { transform: translate(-185%,0) rotate(0deg); }
   12.5% { transform: translate(-131%,-29%) rotate(45deg) scale(.85); }
@@ -225,12 +231,13 @@ body:has(#pip-trail.returning) :is(.panel > :not(.ripples), .header-inner, #remi
   9%,85% { opacity: 1; }
 }
 #pip-trail.dizzy::before {
+  background-image: url("assets/pip-walk.svg#ouch");
   transform-origin: 50% 80%;
   animation: stride .86s steps(8) infinite, stagger 3.6s ease-in-out;
 }
 @keyframes stagger {
-  10%,30% { rotate: -16deg; }
-  20%,40% { rotate: 15deg; }
+  6%,26% { rotate: -17deg; }
+  15%,36% { rotate: 15deg; }
   50%,70% { rotate: -10deg; }
   60%,80% { rotate: 8deg; }
   90% { rotate: -4deg; }

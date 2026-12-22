@@ -189,13 +189,15 @@ function nearest(path) {
   return candidates.sort((a,b) => distance(a) - distance(b))[0];
 }
 
-function draw(size) {
+function draw(size, sway = 0) {
   trail.style.width = size + 'px';
   trail.style.height = size * .975 + 'px';
-  trail.style.transform = `translate3d(${x - size / 2}px,${y - size * .4875}px,0) scaleX(${side})`;
+  const px = home && !home.lane ? x : x + sway;
+  const py = home && !home.lane ? y + sway : y;
+  trail.style.transform = `translate3d(${px - size / 2}px,${py - size * .4875}px,0) scaleX(${side})`;
 }
 
-let impact, recovery, streakMark;
+let impact, recovery, streakMark, wobbleStart;
 function stop() {
   impact?.cancel();
   clearTimeout(recovery);
@@ -235,11 +237,16 @@ function step(t) {
   lastTime = t;
   const path = paths();
   const {left, right, min, max, lanes, size} = path;
+  let sway = 0;
   if (home) {
     if (home.lane ? !lanes.includes(home.y) : ![left,right].includes(home.x) || home.y < min || home.y > max)
       home = nearest(path);
     const dx = home.x - x, dy = home.y - y;
-    const fraction = Math.min(1, dt * (trail.classList.contains('dizzy') ? 175 : 320) / (Math.hypot(dx,dy) || .01));
+    const dizzy = trail.classList.contains('dizzy');
+    const distance = Math.hypot(dx, dy);
+    const fraction = Math.min(1, dt * (dizzy ? 130 : 320) / (distance || .01));
+    // Sway across the route, tapering to zero at the clear landing spot.
+    if (dizzy) sway = Math.sin((t - wobbleStart) / 75) * Math.min(size * .12, distance * .25);
     side = dx > 0 ? -1 : 1;
     x += dx * fraction;
     y += dy * fraction;
@@ -276,7 +283,7 @@ function step(t) {
       }
     }
   }
-  draw(crossing !== null || home ? Math.min(size, 88) : size);
+  draw(crossing !== null || home ? Math.min(size, 88) : size, sway);
   walkFrame = requestAnimationFrame(step);
 }
 
@@ -511,7 +518,7 @@ trail.addEventListener('animationend', event => {
   if (event.animationName !== 'pip-land' || !trail.classList.contains('landing')) return;
   trail.classList.remove('landing');
   home = nearest(paths());
-  lastTime = performance.now();
+  wobbleStart = lastTime = performance.now();
   walkFrame = requestAnimationFrame(step);
 });
 
