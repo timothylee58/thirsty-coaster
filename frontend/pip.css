@@ -66,3 +66,39 @@
 @media (max-width: 25rem) {
   .coach { grid-template-columns: 1fr 5rem; }
 }
+
+/* Three complete strides with a turn on each edge of the coaster. */
+#pip .walker { display: none; width: 160px; height: 156px; overflow: hidden; transform-origin: 80px 130px; }
+@media (prefers-reduced-motion: no-preference) {
+  #pip.walking .walker { display: block; animation: patrol 2.4s linear both; }
+  #pip.walking .walker image { animation: stride .8s steps(8) 3; }
+  #pip.walking .jump { visibility: hidden; }
+  #pip:not(.greeting) .eyes { animation: blink 4.4s infinite, glance 8s ease-in-out infinite; }
+  #pip:not(.greeting) .body { animation: breathe 3s ease-in-out infinite, lean 8s ease-in-out infinite; }
+  #pip:not(.greeting) .echo { animation: lap 3s ease-in-out infinite; }
+  #pip:not(:hover):not(:focus-visible)[data-mood=idle] .fin { animation: flipper 8s ease-in-out infinite; }
+}
+@keyframes stride { to { transform: translateX(-1280px); } }
+@keyframes patrol {
+  0%,100% { transform: translateX(0); }
+  16.6% { transform: translateX(-18px); }
+  16.7% { transform: translateX(-18px) scaleX(-1); }
+  83.3% { transform: translateX(18px) scaleX(-1); }
+  83.4% { transform: translateX(18px); }
+}
+@keyframes glance {
+  0%,17%,49%,85%,100% { translate: 0; }
+  21%,38% { translate: -7px -3px; }
+  60%,76% { translate: 6px 1px; }
+}
+@keyframes lean {
+  0%,15%,48%,88%,100% { rotate: 0deg; }
+  24%,36% { rotate: -5deg; }
+  62%,72% { rotate: 4deg; }
+}
+@keyframes lap { 50% { scale: 1.16 1.1; opacity: .35; } }
+@keyframes flipper {
+  0%,58%,79%,100% { rotate: 0deg; }
+  64%,74% { rotate: -38deg; }
+  69% { rotate: -8deg; }
+}

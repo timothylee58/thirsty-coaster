@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1280" height="156" viewBox="0 0 1280 156">
+  <defs>
+    <radialGradient id="water" cx="34%" cy="24%" r="78%">
+      <stop stop-color="#9be7ef"/><stop offset=".68" stop-color="#3fd0e0"/><stop offset="1" stop-color="#2a8ca8"/>
+    </radialGradient>
+    <g id="head">
+      <path fill="url(#water)" stroke="#9be7ef" stroke-width="1.5" d="M95 13C78 33 122 44 124 80C127 111 105 123 79 123C51 123 31 108 34 81C38 51 64 46 80 21C85 14 90 11 95 13Z"/>
+      <path d="M48 73Q50 64 61 56" stroke="#eaf6fa" fill="none" stroke-width="6" stroke-linecap="round"/>
+      <circle cx="67" cy="49" r="2.5" fill="#eaf6fa"/>
+      <g fill="#0b1d33"><ellipse cx="50" cy="85" rx="4" ry="8"/><ellipse cx="78" cy="85" rx="5" ry="8"/></g>
+      <g fill="#eaf6fa"><circle cx="49" cy="82" r="1.8"/><circle cx="77" cy="82" r="2"/></g>
+      <path d="M56 94Q62 103 68 94" fill="none" stroke="#0b1d33" stroke-width="3.5" stroke-linecap="round"/>
+      <ellipse cx="89" cy="97" rx="7" ry="3" fill="#9be7ef"/>
+    </g>
+    <ellipse id="foot" rx="15" ry="7"/>
+    <path id="arm" fill="#3fd0e0" stroke="#9be7ef" stroke-width="1.5" d="M-7 0C-9 15-5 25 2 25S12 12 7 0"/>
+    <g id="stride">
+      <use xlink:href="#foot" fill="#2a8ca8" transform="translate(101 122) rotate(-17)"/>
+      <use xlink:href="#foot" fill="#3fd0e0" transform="translate(57 123) rotate(12)"/>
+    </g>
+    <g id="pass">
+      <use xlink:href="#foot" fill="#2a8ca8" transform="translate(72 124)"/>
+      <use xlink:href="#foot" fill="#3fd0e0" transform="translate(95 117) rotate(-32)"/>
+    </g>
+  </defs>
+  <!-- Eight left-facing poses. Mirror the strip for rightward travel. -->
+  <g transform="translate(0 0)"><use xlink:href="#stride"/><use xlink:href="#head" transform="rotate(-4 80 120)"/><use xlink:href="#arm" transform="translate(108 89) rotate(-55)"/></g>
+  <g transform="translate(160 0)"><use xlink:href="#pass" transform="translate(160 0) scale(-1 1)"/><use xlink:href="#head" transform="translate(-4 2)"/><use xlink:href="#arm" transform="translate(106 91) rotate(-30)"/></g>
+  <g transform="translate(320 0)"><use xlink:href="#foot" fill="#3fd0e0" transform="translate(76 124)"/><use xlink:href="#head" transform="translate(-2 -3)"/><use xlink:href="#arm" transform="translate(107 86)"/></g>
+  <g transform="translate(480 0)"><use xlink:href="#pass"/><use xlink:href="#head" transform="translate(-3 -6)"/><use xlink:href="#arm" transform="translate(107 83) rotate(30)"/></g>
+  <g transform="translate(640 0)"><use xlink:href="#stride"/><use xlink:href="#head" transform="rotate(-3 80 120)"/><use xlink:href="#arm" transform="translate(106 89) rotate(54)"/></g>
+  <g transform="translate(800 0)"><use xlink:href="#pass" transform="translate(160 0) scale(-1 1)"/><use xlink:href="#head" transform="translate(-2 2)"/><use xlink:href="#arm" transform="translate(106 91) rotate(32)"/></g>
+  <g transform="translate(960 0)"><use xlink:href="#foot" fill="#3fd0e0" transform="translate(76 124)"/><use xlink:href="#head" transform="translate(-3 -3)"/><use xlink:href="#arm" transform="translate(106 86)"/></g>
+  <g transform="translate(1120 0)"><use xlink:href="#pass"/><use xlink:href="#head" transform="translate(-4 -6)"/><use xlink:href="#arm" transform="translate(106 83) rotate(-30)"/></g>
+</svg>
