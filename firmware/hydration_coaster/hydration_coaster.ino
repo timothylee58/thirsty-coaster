@@ -23,6 +23,11 @@ float humidity = NAN;
 unsigned long lastDht = 0;
 unsigned long lastReport = 0;
 
+enum CupState { DOWN, LIFTED, SETTLING, SHOW_RESULT };
+CupState cup = DOWN;
+unsigned long stateStarted = 0;
+int weight_before = 0;
+
 void bootSignal() {
   const int off = COMMON_ANODE ? HIGH : LOW;
   pinMode(RED_PIN, OUTPUT);
@@ -73,16 +78,75 @@ bool buttonPressed(unsigned long now) {
   return stable;
 }
 
-void reportReadings(bool pressed) {
-  int weightMl = map(analogRead(POT_PIN), 0, 4095, 0, 500);
+int readWeightMl() {
+  return map(analogRead(POT_PIN), 0, 4095, 0, 500);
+}
+
+void showMessage(const char *message) {
+  if (!oledReady) return;
+  oled.clearDisplay();
+  // Use the large font when the message fits on one line.
+  int size = strlen(message) <= 10 ? 2 : 1;
+  int width = strlen(message) * 6 * size;
+  oled.setTextSize(size);
+  oled.setCursor((128 - width) / 2, (64 - 8 * size) / 2);
+  oled.print(message);
+  oled.display();
+  oled.setTextSize(1);
+}
+
+void updateCup(unsigned long now, bool newPress) {
+  unsigned long elapsed = now - stateStarted;
+  if (cup == LIFTED) {
+    if (elapsed > 120000) {
+      cup = DOWN;  // Discard the old reading without logging a sip.
+    } else if (newPress) {
+      cup = SETTLING;
+      stateStarted = now;
+      showMessage("Settling...");
+    }
+    if (cup != LIFTED) digitalWrite(BLUE_PIN, COMMON_ANODE ? HIGH : LOW);
+  } else if (cup == SETTLING) {
+    if (elapsed < 1000) return;
+
+    int dropMl = weight_before - readWeightMl();
+    char message[16];
+    if (dropMl > 10) {
+      snprintf(message, sizeof(message), "SIP +%d ml", dropMl);
+    } else if (dropMl < -10) {
+      strcpy(message, "REFILL");
+    } else {
+      cup = DOWN;
+      return;
+    }
+    Serial.println(message);
+    showMessage(message);
+    cup = SHOW_RESULT;
+    stateStarted = now;
+  } else if (newPress) {
+    // A new lift can also interrupt the previous result.
+    weight_before = readWeightMl();
+    cup = LIFTED;
+    stateStarted = now;
+    digitalWrite(BLUE_PIN, COMMON_ANODE ? LOW : HIGH);
+    showMessage("Drinking...");
+  } else if (cup == SHOW_RESULT && elapsed >= 2000) {
+    cup = DOWN;
+  }
+}
+
+void reportReadings(bool pressed, bool printSerial) {
+  int weightMl = readWeightMl();
   const char *button = pressed ? "pressed" : "released";
   // Show N/A while the DHT warms up or if a read fails.
   String tempText = isnan(tempC) ? String("N/A") : String(tempC, 1);
   String humidityText = isnan(humidity) ? String("N/A") : String(humidity, 1);
-  Serial.printf("weight_ml=%d temp_c=%s humidity=%s button=%s\n",
-                weightMl, tempText.c_str(), humidityText.c_str(), button);
+  if (printSerial) {
+    Serial.printf("weight_ml=%d temp_c=%s humidity=%s button=%s\n",
+                  weightMl, tempText.c_str(), humidityText.c_str(), button);
+  }
 
-  if (!oledReady) return;
+  if (!oledReady || cup != DOWN) return;
   oled.clearDisplay();
   oled.setCursor(0, 4);
   oled.print("Water:    ");
@@ -105,6 +169,10 @@ void reportReadings(bool pressed) {
 void loop() {
   unsigned long now = millis();
   bool pressed = buttonPressed(now);
+  static bool wasPressed = false;
+  CupState previousCup = cup;
+  updateCup(now, pressed && !wasPressed);  // Holding the button counts once.
+  wasPressed = pressed;
 
   // The DHT11 updates more slowly than the display.
   if (now - lastDht >= 2000) {
@@ -112,8 +180,10 @@ void loop() {
     tempC = dht.readTemperature();
     humidity = dht.readHumidity();
   }
-  if (now - lastReport >= 500) {
-    lastReport = now;
-    reportReadings(pressed);
+  bool reportDue = now - lastReport >= 500;
+  bool restoreDisplay = previousCup != DOWN && cup == DOWN;
+  if (reportDue || restoreDisplay) {
+    if (reportDue) lastReport = now;
+    reportReadings(pressed, reportDue);
   }
 }
