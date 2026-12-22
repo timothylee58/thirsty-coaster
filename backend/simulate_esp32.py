@@ -1,6 +1,7 @@
 """Local ESP32 stand-in. Positive drops are drinks, rises are refills."""
 
 import argparse
+import json
 import os
 import random
 import time
@@ -11,28 +12,47 @@ def classify(before, after):
     return before - after if before - after > 10 else 0
 
 
-def simulate(api):
+def post(url, payload):
+    print(f"{time.strftime('%H:%M:%S')} POST {url} {json.dumps(payload)}", flush=True)
+    try:
+        response = requests.post(url, json=payload, timeout=2)
+        print(f"  HTTP {response.status_code}", flush=True)
+    except requests.RequestException as error:
+        print(f"  Request failed: {error}", flush=True)
+
+
+def simulate(base_url):
+    api = base_url.rstrip("/") + "/api"
     weight = 500
-    tick = 0
+    temp = 30.5
+    humidity = 72
+    # Each tick is five seconds. Choose a sip every 4 to 12 ticks.
+    ticks_left = random.randint(4, 12)
+    amount = random.randint(80, 250)
+    next_tick = time.monotonic()
+
     while True:
-        try:
-            # Lift every 30 seconds, then drink or refill on put-down.
-            if tick and tick % 6 == 0:
-                if weight < 120:
-                    weight = 500
-                else:
-                    amount = random.randint(40, 120)
-                    requests.post(api + "/sip", json={"amount_ml": amount}, timeout=2).raise_for_status()
-                    weight -= amount
-            reading = dict(weight_ml=weight, temp_c=30.5, humidity=72, lifted=tick % 6 == 5)
-            requests.post(api + "/telemetry", json=reading, timeout=2).raise_for_status()
-            status = requests.get(api + "/status", timeout=2)
-            status.raise_for_status()
-            print(status.json())
-        except requests.RequestException as error:
-            print("Connection issue:", error)
-        tick += 1
-        time.sleep(5)
+        # Refill before lifting the cup. A refill never counts as a sip.
+        if ticks_left == 2 and weight < amount:
+            weight = 500
+        if ticks_left == 0:
+            weight -= amount
+
+        temp = round(max(27, min(33, temp + random.uniform(-0.2, 0.2))), 1)
+        humidity = max(60, min(85, humidity + random.randint(-1, 1)))
+        post(api + "/telemetry", {
+            "weight_ml": weight, "temp_c": temp,
+            "humidity": humidity, "lifted": ticks_left == 1,
+        })
+        if ticks_left == 0:
+            post(api + "/sip", {"amount_ml": amount})
+            ticks_left = random.randint(4, 12)
+            amount = random.randint(80, 250)
+
+        ticks_left -= 1
+        # Account for time spent waiting for HTTP responses.
+        next_tick += 5
+        time.sleep(max(0, next_tick - time.monotonic()))
 
 
 def main():
@@ -48,10 +68,13 @@ def main():
     parser.add_argument(
         "--auto", type=float, help="Seconds between simulated cup movements"
     )
-    parser.add_argument("--demo", action="store_true", help="Random drinks every 30 seconds with periodic refills")
+    parser.add_argument("base_url", nargs="?", help="Backend URL for the continuous demo")
+    parser.add_argument("--interactive", action="store_true", help="Enter cup readings manually")
     args = parser.parse_args()
-    if args.demo:
-        return simulate(args.url.rstrip("/") + "/api")
+    if args.base_url:
+        args.url = args.base_url
+    if args.once is None and args.auto is None and not args.interactive:
+        return simulate(args.url)
     if (
         args.once is not None
         and not 0 <= args.once <= 500
