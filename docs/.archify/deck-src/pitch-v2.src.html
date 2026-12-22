@@ -458,6 +458,9 @@ h2 { font-size: 104px; }
 .plan-row .pill { font-size: 34px; padding: 12px 30px; }
 .coach-inline { font-size: 38px; font-weight: 500; margin-left: 18px; }
 
+/* Real prototype photo: keep the OLED screen in frame */
+.s-feature .photo img { object-position: 56% center; }
+
 /* Photo credit, only shown when the stock photo is in use */
 .photo .credit { display: none; }
 .photo.stock .credit {
@@ -586,7 +589,7 @@ h2 { font-size: 104px; }
         <div class="photo reveal d3">
             <!-- Shows img/coaster.jpg (a real photo of our coaster) if it exists.
                  Otherwise falls back to a CC BY 2.0 stock photo (with credit), then to a placeholder. -->
-            <img src="img/coaster.jpg" alt="A glass of water on a study desk next to a laptop"
+            <img src="img/coaster.jpg" alt="Our Thirsty Coaster prototype: OLED showing water, temperature and humidity, wired to a breadboard"
                  onerror="if(!this.dataset.tried){this.dataset.tried=1;this.parentElement.classList.add('stock');this.src='img/desk-water.jpg'}else{this.parentElement.classList.remove('stock');this.parentElement.classList.add('missing')}">
             <div class="credit">Photo: Shixart1985 · CC BY 2.0 · Wikimedia Commons</div>
             <div class="placeholder"><b>Coaster photo</b><span>drop it here</span><code>docs/img/coaster.jpg</code></div>
