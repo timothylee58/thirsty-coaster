@@ -2,6 +2,17 @@
 #include <Adafruit_GFX.h>
 #include <Adafruit_SSD1306.h>
 #include <DHT.h>
+#include <ArduinoJson.h>
+#include <HTTPClient.h>
+#include <WiFi.h>
+#include <atomic>
+
+// Fill these in locally. Use the backend laptop's LAN address, without a trailing slash.
+const char WIFI_SSID[] = "IQOO13";
+const char WIFI_PASS[] = "aaa12345";
+const char BACKEND_URL[] = "http://10.131.89.120:5000";
+
+#include "CoasterNetwork.h"
 
 // ESP32 Dev Module wiring
 const int POT_PIN = 34;
@@ -60,6 +71,7 @@ void setup() {
   } else {
     Serial.println("OLED unavailable at 0x3C. Continuing on Serial.");
   }
+  startNetwork();
 }
 
 // Accept a new button state only after it stays steady for 200 ms.
@@ -82,9 +94,25 @@ int readWeightMl() {
   return map(analogRead(POT_PIN), 0, 4095, 0, 500);
 }
 
+// Reserve the top eight rows for connectivity, including while drinking.
+void drawConnection() {
+  oled.fillRect(84, 0, 44, 8, SSD1306_BLACK);
+  if (!online.load()) {
+    oled.setCursor(85, 0);
+    oled.print("offline");
+    return;
+  }
+  oled.drawLine(115, 2, 118, 0, SSD1306_WHITE);
+  oled.drawFastHLine(118, 0, 6, SSD1306_WHITE);
+  oled.drawLine(123, 0, 126, 2, SSD1306_WHITE);
+  oled.drawFastHLine(118, 3, 6, SSD1306_WHITE);
+  oled.fillRect(120, 6, 2, 2, SSD1306_WHITE);
+}
+
 void showMessage(const char *message) {
   if (!oledReady) return;
   oled.clearDisplay();
+  drawConnection();
   // Use the large font when the message fits on one line.
   int size = strlen(message) <= 10 ? 2 : 1;
   int width = strlen(message) * 6 * size;
@@ -112,6 +140,7 @@ void updateCup(unsigned long now, bool newPress) {
     int dropMl = weight_before - readWeightMl();
     char message[16];
     if (dropMl > 10) {
+      queueSip(dropMl);
       snprintf(message, sizeof(message), "SIP +%d ml", dropMl);
     } else if (dropMl < -10) {
       strcpy(message, "REFILL");
@@ -146,21 +175,27 @@ void reportReadings(bool pressed, bool printSerial) {
                   weightMl, tempText.c_str(), humidityText.c_str(), button);
   }
 
-  if (!oledReady || cup != DOWN) return;
+  if (!oledReady) return;
+  if (cup != DOWN) {
+    drawConnection();
+    oled.display();
+    return;
+  }
   oled.clearDisplay();
-  oled.setCursor(0, 4);
+  drawConnection();
+  oled.setCursor(0, 10);
   oled.print("Water:    ");
   oled.print(weightMl);
   oled.print(" ml");
-  oled.setCursor(0, 20);
+  oled.setCursor(0, 25);
   oled.print("Temp:     ");
   oled.print(tempText);
   oled.print(" C");
-  oled.setCursor(0, 36);
+  oled.setCursor(0, 40);
   oled.print("Humidity: ");
   oled.print(humidityText);
   oled.print(" %");
-  oled.setCursor(0, 52);
+  oled.setCursor(0, 55);
   oled.print("Button:   ");
   oled.print(button);
   oled.display();
@@ -181,6 +216,11 @@ void loop() {
     humidity = dht.readHumidity();
   }
   bool reportDue = now - lastReport >= 500;
+  static unsigned long lastTelemetry = 0;
+  if (millis() - lastTelemetry >= 5000) {
+    lastTelemetry = millis();
+    queueReadings(readWeightMl(), tempC, humidity, cup == LIFTED);
+  }
   bool restoreDisplay = previousCup != DOWN && cup == DOWN;
   if (reportDue || restoreDisplay) {
     if (reportDue) lastReport = now;
