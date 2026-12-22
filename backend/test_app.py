@@ -133,7 +133,24 @@ class BackendTest(unittest.TestCase):
             self.assertEqual(self.post("profile", PROFILE)["source"], "fallback")
             self.assertIn("00:31 outside 07:30–00:30", log.call_args.args[0])
 
+    def test_coach_priority_over_cache(self):
+        self.post("profile", PROFILE)
+        self.ask.reset_mock()
+        self.ask.return_value = app.planner.Message(message="Your next drink is at 11:00.")
+        self.assertIn("11:00", self.get("coach")["message"])
+        self.clock.return_value += timedelta(minutes=1)
+        self.assertIn("Drink some water now", self.get("coach")["message"])
+        self.post("sip", {"amount_ml": 100})
+        self.assertIn("11:00", self.get("coach")["message"])
+        self.clock.return_value = self.clock().replace(hour=17)
+        self.post("sip", {"amount_ml": 100})
+        message = self.get("coach")["message"]
+        self.assertIn("Drink some water now", message)
+        self.assertNotIn("11:00", message)
+        self.ask.assert_called_once()
+
     def test_coach_request_and_cache(self):
+        patch.object(app, "INTERVAL", 30).start()
         plan = self.post("profile", PROFILE)
         self.post("telemetry", dict(weight_ml=300, temp_c=31, humidity=76, lifted=False))
         self.post("study/start")
@@ -157,7 +174,7 @@ class BackendTest(unittest.TestCase):
             timer.return_value = 160
             self.ask.return_value = None
             fallback = self.get("coach")["message"]
-            self.assertIn("12 min", fallback)
+            self.assertIn("study break", fallback)
             self.assertLess(len(fallback.split()), 30)
             self.assertEqual(self.ask.call_count, 2)
 

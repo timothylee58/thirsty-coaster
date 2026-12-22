@@ -303,9 +303,14 @@ cache = {}
 def coach():
     with lock:
         context = profile()
+        state = today()
+        # Check live readings before returning any cached schedule advice.
+        priority = planner.priority_tip(state, context["profile"], now())
+        if priority:
+            return {"message": priority}
         # Reuse one tip for 60 seconds unless a different plan was saved.
         if cache.get("key") != context or time.monotonic() >= cache["expires"]:
-            message = planner.coach(dict(context, today=today()))
+            message = planner.coach(dict(context, today=state))
             cache.update(key=context, message=message, expires=time.monotonic() + 60)
         return {"message": cache["message"]}
 

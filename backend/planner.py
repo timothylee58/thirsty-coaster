@@ -210,12 +210,31 @@ def build(p):
     return result
 
 
-def coach(context):
-    state = context["today"]
+def priority_tip(state, profile, stamp):
+    """Handle immediate needs locally, even when a model tip is cached."""
     if state["intake_ml"] >= state["goal_ml"]:
         return "You’ve reached today’s goal. There’s no need to chase a higher number."
+    if state["remind"]:
+        return f"It's been {state['minutes_since_sip']} min without a sip. Drink some water now."
+
+    # Estimate progress across waking hours. Intake resets at Singapore midnight,
+    # so don't count yesterday's waking hours against today's fresh total.
+    wake = minutes(profile["wake_time"]) if profile else 7 * 60
+    sleep = minutes(profile["sleep_time"]) if profile else 23 * 60
+    awake = (sleep - wake) % 1440
+    elapsed = stamp.hour * 60 + stamp.minute - wake
+    if 0 <= elapsed < awake:
+        expected = state["goal_ml"] * elapsed / awake
+        if expected - state["intake_ml"] >= 0.20 * state["goal_ml"]:
+            return f"You're at {state['intake_ml']} ml and behind today's pace. Drink some water now."
+    return None
+
+
+def coach(context):
+    state = context["today"]
     tip = generate(
-        "Give one friendly tip under 30 words based on the plan and current readings.",
+        "Give one friendly tip under 30 words. Focus on current readings first. "
+        "Mention the next scheduled drink only if it helps.",
         context,
         Message,
     )
@@ -223,8 +242,6 @@ def coach(context):
         return tip.message.strip()
     if tip:
         fallback_reason(Message, f"expected 1–29 words, got {len(tip.message.split())}")
-    if state["remind"]:
-        return f"It's been {state['minutes_since_sip']} min without a sip. Take a short water break."
     if state["studying"]:
         return "Keep your glass beside your notes and check it at the next study break."
     if state["temp_c"] > 26:

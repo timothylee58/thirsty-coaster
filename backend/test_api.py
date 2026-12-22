@@ -31,6 +31,10 @@ class TestCoaster(unittest.TestCase):
         app.init()
         app.cache.clear()
         self.client = app.app.test_client()
+        # Keep SDK and cache tests on pace regardless of the real time of day.
+        morning = app.now().replace(hour=8, minute=0, second=0)
+        patch.object(app, "now", return_value=morning).start()
+        patch.object(app, "started", morning).start()
 
     def test_sensor(self):
         self.assertEqual(classify(300, 400), 0)
