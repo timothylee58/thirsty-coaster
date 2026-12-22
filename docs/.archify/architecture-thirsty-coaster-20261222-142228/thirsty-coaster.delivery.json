@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "238092b6-3fd0-48ab-93e7-3d173b4353e9",
+  "status": "current",
+  "command": "deliver",
+  "type": "architecture",
+  "input": "/Users/ashray/Desktop/LARP/thirsty-coaster/docs/.archify/architecture-thirsty-coaster-20261222-142228/candidate.json",
+  "output": "/Users/ashray/Desktop/LARP/thirsty-coaster/docs/.archify/architecture-thirsty-coaster-20261222-142228/thirsty-coaster.html",
+  "specification": {
+    "sha256": "28883c3967142800e9987e7659a46577e777f34112db4ea742881512c2b26f5e",
+    "bytes": 1988
+  },
+  "artifact": {
+    "sha256": "9a6df5f99b594e239056c68126aa8354775bad1b14ab410e5fb2f9fa4cd60de2",
+    "bytes": 1201374
+  }
+}

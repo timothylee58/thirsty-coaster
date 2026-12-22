@@ -1,0 +1,51 @@
+{
+  "schemaVersion": 1,
+  "ok": true,
+  "command": "finalize",
+  "status": "pass",
+  "type": "architecture",
+  "quality": "showcase",
+  "specification": {
+    "path": "/Users/ashray/Desktop/LARP/thirsty-coaster/docs/.archify/architecture-thirsty-coaster-20261222-142228/candidate.json",
+    "sha256": "f869196478624b2ab0dabc480adebb3e7dbc0e29efd28744c5653054b845e391",
+    "bytes": 2000
+  },
+  "artifact": {
+    "path": "/Users/ashray/Desktop/LARP/thirsty-coaster/docs/.archify/architecture-thirsty-coaster-20261222-142228/thirsty-coaster.html",
+    "sha256": "d62e4a5ce6ecdda9ef21ec470db37c9a1f1e2b7188f825cc73ed42fa7e3250bf",
+    "bytes": 1201244
+  },
+  "gates": {
+    "validate": "pass",
+    "deliver": "pass",
+    "check": "pass",
+    "browser-check": "pass"
+  },
+  "diagnostics": [],
+  "diagnosticSummary": {
+    "total": 0,
+    "shown": 0,
+    "truncated": false
+  },
+  "evidence": {
+    "receipt": "/Users/ashray/Desktop/LARP/thirsty-coaster/docs/.archify/architecture-thirsty-coaster-20261222-142228/review-2/thirsty-coaster.finalize.json",
+    "summaryReceipt": "/Users/ashray/Desktop/LARP/thirsty-coaster/docs/.archify/architecture-thirsty-coaster-20261222-142228/review-2/thirsty-coaster.finalize-summary.json",
+    "browserCheckReceipt": "/Users/ashray/Desktop/LARP/thirsty-coaster/docs/.archify/architecture-thirsty-coaster-20261222-142228/review-2/thirsty-coaster.browser-check.json"
+  },
+  "update": {
+    "status": "current",
+    "installedVersion": "3.4.0",
+    "availableVersion": "3.4.0",
+    "releaseNotes": null,
+    "checkedAt": "2026-12-22T06:09:17.420Z",
+    "source": "cache",
+    "noticeRequired": false,
+    "noticeText": null
+  },
+  "visualReview": "not-requested",
+  "durationMs": 2242,
+  "browserCheck": {
+    "requested": true,
+    "ran": true
+  }
+}

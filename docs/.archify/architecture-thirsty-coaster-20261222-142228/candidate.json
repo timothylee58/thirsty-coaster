@@ -1,0 +1,96 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "How Thirsty Coaster works",
+    "locale": "en",
+    "output": "docs/.archify/architecture-thirsty-coaster-20261222-142228/thirsty-coaster.html",
+    "quality_profile": "showcase",
+    "feedback_links": false,
+    "legend": {
+      "mode": "hidden"
+    }
+  },
+  "layout": {
+    "mode": "auto"
+  },
+  "components": [
+    {
+      "id": "coaster",
+      "type": "frontend",
+      "icon": "mobile",
+      "label": "ESP32 coaster",
+      "sublabel": "Weight, temp, LED, buzzer, OLED"
+    },
+    {
+      "id": "api",
+      "type": "backend",
+      "icon": "server",
+      "label": "Flask backend",
+      "sublabel": "Goal, reminders, plan"
+    },
+    {
+      "id": "db",
+      "type": "database",
+      "label": "SQLite",
+      "sublabel": "Sips, telemetry, study, profile"
+    },
+    {
+      "id": "dash",
+      "type": "frontend",
+      "icon": "chart",
+      "label": "Web dashboard",
+      "sublabel": "Ring, calendar, coach, plan"
+    },
+    {
+      "id": "ai",
+      "type": "external",
+      "icon": "ai",
+      "label": "OpenAI API",
+      "sublabel": "Coach tip and lifestyle plan"
+    }
+  ],
+  "connections": [
+    {
+      "id": "sips",
+      "from": "coaster",
+      "to": "api",
+      "label": "Sips + telemetry (WiFi)",
+      "variant": "emphasis"
+    },
+    {
+      "id": "status",
+      "from": "api",
+      "to": "coaster",
+      "label": "Goal + remind flag"
+    },
+    {
+      "id": "store",
+      "from": "api",
+      "to": "db",
+      "label": "Save + read",
+      "variant": "emphasis"
+    },
+    {
+      "id": "json",
+      "from": "api",
+      "to": "dash",
+      "label": "JSON API",
+      "variant": "emphasis"
+    },
+    {
+      "id": "prompts",
+      "from": "api",
+      "to": "ai",
+      "label": "Prompts",
+      "variant": "dashed"
+    },
+    {
+      "id": "answers",
+      "from": "ai",
+      "to": "api",
+      "label": "Tips + plan JSON",
+      "variant": "dashed"
+    }
+  ]
+}

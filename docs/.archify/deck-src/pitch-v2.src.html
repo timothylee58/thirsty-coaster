@@ -1,0 +1,771 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Thirsty Coaster</title>
+
+<!--
+  Thirsty Coaster pitch deck (v2)
+  - Open by double-clicking. No server, no build step.
+  - Fonts are embedded below (works offline on the hotspot).
+  - Keys: → / Space / PageDown = next, ← / PageUp = back, Home / End,
+          N = speaker notes, F = fullscreen, E = edit text in the browser.
+  - Jump to a slide with #1 … #7 at the end of the URL.
+-->
+
+<style>
+/* ===========================================
+   EMBEDDED FONTS (Space Grotesk + Inter)
+   Copied as base64 so the deck works without internet.
+   =========================================== */
+/*__FONTS__*/
+
+/* ===========================================
+   VIEWPORT BASE (fixed 1920×1080 stage)
+   =========================================== */
+/*__VIEWPORT_BASE__*/
+
+/* ===========================================
+   THEME (colours from DESIGN.md)
+   =========================================== */
+:root {
+    --bg: #0B1D33;
+    --surface: #12294A;
+    --surface-raised: #1A3560;
+    --primary: #3FD0E0;
+    --primary-soft: #9BE7EF;
+    --text: #EAF6FA;
+    --muted: #8FA9C2;
+    --warning: #FFB454;
+    --success: #5BE3A1;
+    --border: rgba(255, 255, 255, 0.06);
+
+    --font-display: 'Space Grotesk', 'Inter', system-ui, sans-serif;
+    --font-body: 'Inter', system-ui, sans-serif;
+
+    --stage-bg: #050E1A;
+    --slide-bg: transparent;
+    --pad: 120px;
+    --ease: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body { font-family: var(--font-body); color: var(--text); }
+
+/* ===========================================
+   STAGE BACKGROUND
+   Deep navy with two soft "cold water" glows.
+   =========================================== */
+.deck-stage {
+    background:
+        radial-gradient(ellipse 900px 700px at 85% 10%, rgba(63, 208, 224, 0.10), transparent 70%),
+        radial-gradient(ellipse 800px 600px at 5% 95%, rgba(155, 231, 239, 0.06), transparent 70%),
+        var(--bg);
+}
+
+/* Faint dotted grid, like a lab notebook */
+.deck-stage::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background-image: radial-gradient(rgba(155, 231, 239, 0.08) 1.5px, transparent 1.5px);
+    background-size: 48px 48px;
+    pointer-events: none;
+}
+
+/* ===========================================
+   WATER LEVEL
+   The deck "fills up" as the talk goes on.
+   JS sets --level on the stage for each slide.
+   =========================================== */
+.water {
+    position: absolute;
+    left: 0; right: 0; bottom: 0;
+    height: var(--level, 10%);
+    transition: height 1.4s var(--ease);
+    pointer-events: none;
+    z-index: 0;
+}
+.water .body {
+    position: absolute;
+    inset: 40px 0 0 0;
+    background: linear-gradient(180deg, rgba(63, 208, 224, 0.16), rgba(63, 208, 224, 0.05));
+}
+.water svg {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 3840px;
+    height: 41px;
+    max-width: none;
+    max-height: none;
+    animation: wave 9s linear infinite;
+}
+.water svg.back { opacity: 0.5; animation-duration: 14s; animation-direction: reverse; top: -6px; }
+@keyframes wave { from { transform: translateX(0); } to { transform: translateX(-1920px); } }
+
+/* ===========================================
+   SLIDE BASICS
+   =========================================== */
+.slide {
+    padding: var(--pad);
+    transition: opacity 0.5s ease, visibility 0.5s;
+}
+.slide.active { z-index: 2; }
+
+.kicker {
+    font-family: var(--font-display);
+    font-weight: 600;
+    font-size: 34px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--primary);
+    display: flex;
+    align-items: center;
+    gap: 20px;
+}
+.kicker::before {
+    content: "";
+    width: 18px; height: 24px;
+    background: var(--primary);
+    border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%;
+    clip-path: path("M9 0 C9 0 0 11 0 16 A9 9 0 0 0 18 16 C18 11 9 0 9 0 Z");
+}
+
+h1, h2 {
+    font-family: var(--font-display);
+    font-weight: 700;
+    letter-spacing: -0.03em;
+    line-height: 0.98;
+}
+h1 { font-size: 220px; }
+h2 { font-size: 104px; }
+
+.accent { color: var(--primary); }
+.slang { color: var(--warning); font-style: normal; }
+
+.page-num {
+    position: absolute;
+    right: var(--pad);
+    bottom: 56px;
+    font-family: var(--font-display);
+    font-size: 26px;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0.08em;
+}
+
+/* ===========================================
+   REVEAL ANIMATIONS (staggered on slide enter)
+   =========================================== */
+.reveal {
+    opacity: 0;
+    transform: translateY(36px);
+    transition: opacity 0.7s var(--ease), transform 0.7s var(--ease);
+}
+.slide.visible .reveal { opacity: 1; transform: none; }
+.slide.visible .d1 { transition-delay: 0.10s; }
+.slide.visible .d2 { transition-delay: 0.25s; }
+.slide.visible .d3 { transition-delay: 0.40s; }
+.slide.visible .d4 { transition-delay: 0.55s; }
+.slide.visible .d5 { transition-delay: 0.70s; }
+
+/* ===========================================
+   PHOTO FRAMES (with placeholder if file is missing)
+   =========================================== */
+.photo {
+    position: relative;
+    border-radius: 32px;
+    overflow: hidden;
+    background: var(--surface);
+    border: 1px solid var(--border);
+}
+.photo img {
+    width: 100%; height: 100%;
+    max-width: none; max-height: none;
+    object-fit: cover;
+    display: block;
+}
+.photo .placeholder { display: none; }
+.photo.missing img { display: none; }
+.photo.missing {
+    border: 3px dashed rgba(155, 231, 239, 0.35);
+    background: repeating-linear-gradient(-45deg, rgba(63,208,224,0.04) 0 24px, transparent 24px 48px), var(--surface);
+}
+.photo.missing .placeholder {
+    position: absolute; inset: 0;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    gap: 18px;
+    text-align: center;
+    color: var(--muted);
+    font-size: 30px;
+}
+.photo.missing .placeholder b {
+    font-family: var(--font-display);
+    color: var(--primary-soft);
+    font-size: 40px;
+}
+.photo.missing .placeholder code {
+    font-size: 26px;
+    color: var(--muted);
+    background: rgba(0,0,0,0.25);
+    padding: 6px 16px;
+    border-radius: 10px;
+}
+
+/* ===========================================
+   SLIDE 1: TITLE
+   =========================================== */
+.s-title { display: flex; align-items: center; }
+.s-title .copy { width: 1060px; position: relative; z-index: 1; }
+.s-title .kicker { margin-bottom: 48px; }
+.s-title h1 { margin-bottom: 56px; }
+.s-title h1 span { display: block; }
+.s-title .tagline {
+    font-size: 54px;
+    line-height: 1.25;
+    color: var(--text);
+    max-width: 960px;
+}
+.s-title .tagline .muted { color: var(--muted); }
+
+.ring-wrap {
+    position: absolute;
+    right: 150px;
+    top: 240px;
+    width: 600px; height: 600px;
+}
+.ring-wrap svg { width: 600px; height: 600px; transform: rotate(-90deg); }
+.ring-track { stroke: var(--surface-raised); }
+.ring-fill {
+    stroke: var(--primary);
+    stroke-linecap: round;
+    stroke-dasharray: 1508;
+    stroke-dashoffset: 1508;
+    transition: stroke-dashoffset 2.2s var(--ease) 0.5s;
+    filter: drop-shadow(0 0 18px rgba(63,208,224,0.45));
+}
+.slide.visible .ring-fill { stroke-dashoffset: 1430; }   /* barely started… */
+.ring-center {
+    position: absolute; inset: 0;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    text-align: center;
+}
+.ring-center .big {
+    font-family: var(--font-display);
+    font-weight: 700;
+    font-size: 120px;
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+}
+.ring-center .small { font-size: 34px; color: var(--muted); margin-top: 14px; }
+
+/* ===========================================
+   SLIDE 2: PROBLEM (hackathon hook + stat)
+   =========================================== */
+.s-problem { display: flex; flex-direction: column; padding-top: 100px; }
+.s-problem .kicker { margin-bottom: 36px; }
+.problem-grid { display: grid; grid-template-columns: 1fr 600px; gap: 72px; align-items: center; }
+.hook h2 { font-size: 96px; line-height: 1.02; margin-bottom: 40px; }
+.hook p { font-size: 44px; color: var(--muted); }
+.should {
+    background: var(--surface);
+    border: 1px solid rgba(63, 208, 224, 0.35);
+    border-radius: 36px;
+    padding: 48px 52px;
+    box-shadow: 0 0 80px rgba(63, 208, 224, 0.12);
+}
+.should small { display: block; font-size: 32px; color: var(--muted); }
+.should .amount {
+    font-family: var(--font-display);
+    font-weight: 700;
+    font-size: 210px;
+    line-height: 1;
+    letter-spacing: -0.04em;
+    color: var(--primary);
+    font-variant-numeric: tabular-nums;
+    margin: 14px 0 10px;
+}
+.should .unit { font-size: 80px; margin-left: 12px; }
+.should .glasses { font-size: 34px; font-weight: 500; }
+.stat-strip {
+    margin-top: 56px;
+    display: flex; align-items: center; gap: 32px;
+    background: linear-gradient(90deg, rgba(255,180,84,0.18), rgba(255,180,84,0.04));
+    border: 1px solid rgba(255,180,84,0.35);
+    border-radius: 28px;
+    padding: 30px 44px;
+}
+.stat-strip svg { flex: 0 0 64px; height: 64px; stroke: var(--warning); fill: none; stroke-width: 2.6; stroke-linecap: round; }
+.stat-strip p { font-size: 46px; font-weight: 500; }
+.stat-strip b { color: var(--warning); font-family: var(--font-display); }
+.sources { margin-top: 20px; font-size: 22px; color: var(--muted); }
+
+/* ===========================================
+   SLIDES 3 & 4: FEATURE LAYOUT (text + photo)
+   =========================================== */
+.s-feature { display: grid; grid-template-columns: 1fr 660px; gap: 90px; align-items: center; }
+.s-feature.flip { grid-template-columns: 1fr 760px; }
+.s-feature .kicker { margin-bottom: 40px; }
+.s-feature h2 { margin-bottom: 64px; }
+.s-feature .photo { height: 720px; }
+.s-feature.flip .photo { height: 475px; }   /* 16:10, fits a dashboard screenshot */
+.s-feature.flip .photo img { object-fit: contain; }
+.s-feature.flip h2 { font-size: 96px; margin-bottom: 48px; }
+
+.rows { list-style: none; display: flex; flex-direction: column; gap: 28px; }
+.rows li {
+    display: flex; align-items: center; gap: 32px;
+    font-size: 44px;
+    font-weight: 500;
+    line-height: 1.15;
+}
+.rows .ico {
+    flex: 0 0 88px; height: 88px;
+    border-radius: 24px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: center;
+}
+.rows .ico svg { width: 48px; height: 48px; stroke: var(--primary); fill: none; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+
+.pills { display: flex; flex-direction: column; align-items: flex-start; gap: 16px; margin-bottom: 44px; }
+.pill {
+    font-family: var(--font-display);
+    font-weight: 600;
+    font-size: 38px;
+    padding: 14px 34px;
+    border-radius: 999px;
+    background: var(--primary);
+    color: var(--bg);
+}
+.pill.ghost { background: transparent; color: var(--primary); border: 3px solid var(--primary); }
+
+.coach {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-left: 8px solid var(--success);
+    border-radius: 24px;
+    padding: 28px 40px;
+    font-size: 40px;
+    line-height: 1.25;
+}
+.coach small {
+    display: block;
+    font-family: var(--font-display);
+    font-size: 26px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--success);
+    margin-bottom: 10px;
+}
+
+/* ===========================================
+   SLIDE 5: LIVE DEMO
+   =========================================== */
+.s-demo {
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    text-align: center;
+}
+.live-dot {
+    display: inline-flex; align-items: center; gap: 22px;
+    font-family: var(--font-display);
+    font-weight: 600;
+    font-size: 38px;
+    letter-spacing: 0.2em;
+    color: var(--success);
+    margin-bottom: 40px;
+}
+.live-dot::before {
+    content: "";
+    width: 28px; height: 28px; border-radius: 50%;
+    background: var(--success);
+    box-shadow: 0 0 0 0 rgba(91,227,161,0.6);
+    animation: pulse 1.6s ease-out infinite;
+}
+@keyframes pulse { to { box-shadow: 0 0 0 28px rgba(91,227,161,0); } }
+.s-demo h2 {
+    font-size: 340px;
+    line-height: 0.88;
+    letter-spacing: -0.05em;
+    background: linear-gradient(180deg, var(--text) 0%, var(--text) 55%, var(--primary) 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+}
+.s-demo p { margin-top: 56px; font-size: 54px; color: var(--muted); }
+.s-demo p b { color: var(--text); font-weight: 600; }
+
+/* ===========================================
+   SLIDE 6: HOW IT WORKS (Archify diagram)
+   =========================================== */
+.s-arch { display: flex; flex-direction: column; }
+.s-arch .head { display: flex; align-items: flex-end; justify-content: space-between; margin-bottom: 56px; }
+.s-arch .kicker { margin-bottom: 28px; }
+.s-arch .head p { font-size: 36px; color: var(--muted); max-width: 640px; text-align: right; line-height: 1.3; }
+.s-arch .head p b { color: var(--text); font-weight: 600; }
+.diagram-card {
+    flex: 1;
+    background: #030711;              /* matches the diagram's own dark canvas */
+    border: 1px solid rgba(155, 231, 239, 0.14);
+    border-radius: 32px;
+    display: flex; align-items: center; justify-content: center;
+    padding: 0;
+    overflow: hidden;
+    box-shadow: 0 30px 80px rgba(0,0,0,0.35);
+}
+.diagram-card img { width: 1680px; height: auto; max-width: none; max-height: none; display: block; }
+
+/* ===========================================
+   SLIDE 7: WHAT'S NEXT + HONEST NOTES
+   =========================================== */
+.s-next { display: flex; flex-direction: column; padding-top: 140px; }
+.s-next h2 { margin-bottom: 72px; }
+.next-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 32px; }
+.next-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 28px;
+    padding: 44px 48px;
+    min-height: 200px;
+    display: flex; flex-direction: column; justify-content: center; gap: 14px;
+}
+.next-card strong { font-family: var(--font-display); font-size: 56px; font-weight: 700; letter-spacing: -0.02em; }
+.next-card span { font-size: 32px; color: var(--muted); }
+.next-card span b { color: var(--warning); font-weight: 600; }
+.footnote {
+    margin-top: auto;
+    font-size: 28px;
+    color: var(--muted);
+    display: flex; align-items: center; gap: 16px;
+}
+.footnote::before { content: "*"; color: var(--primary); font-size: 34px; }
+
+/* ===========================================
+   SLIDE 4: AI PLAN (full-width dashboard screenshot)
+   =========================================== */
+.s-plan { padding-top: 96px; }
+.s-plan .kicker { margin-bottom: 24px; }
+.s-plan h2 { margin-bottom: 44px; }
+.plan-shot { width: 1680px; height: 531px; border-radius: 28px; box-shadow: 0 30px 80px rgba(0,0,0,0.35); }
+.plan-shot img { object-fit: contain; }
+.plan-row { display: flex; align-items: center; gap: 18px; margin-top: 36px; }
+.plan-row .pill { font-size: 34px; padding: 12px 30px; }
+.coach-inline { font-size: 38px; font-weight: 500; margin-left: 18px; }
+
+/* Photo credit, only shown when the stock photo is in use */
+.photo .credit { display: none; }
+.photo.stock .credit {
+    display: block;
+    position: absolute; left: 20px; bottom: 20px;
+    font-size: 18px; color: rgba(234,246,250,0.85);
+    background: rgba(5,14,26,0.6);
+    padding: 6px 14px; border-radius: 999px;
+}
+.photo.stock img { object-position: 18% center; }   /* keep the glass in frame */
+
+/* ===========================================
+   SPEAKER NOTES OVERLAY (press N)
+   Lives outside the stage so it never changes slide layout.
+   =========================================== */
+.notes-panel {
+    position: fixed;
+    left: 50%; bottom: 20px;
+    transform: translateX(-50%);
+    width: min(900px, 92vw);
+    background: rgba(5, 14, 26, 0.94);
+    border: 1px solid rgba(155,231,239,0.25);
+    border-radius: 14px;
+    padding: 16px 20px;
+    font: 500 clamp(14px, 1.4vw, 18px)/1.45 var(--font-body);
+    color: var(--text);
+    z-index: 2000;
+    display: none;
+}
+.notes-panel.show { display: block; }
+.notes-panel b { color: var(--primary); font-family: var(--font-display); }
+
+/* ===========================================
+   INLINE EDITING (press E)
+   =========================================== */
+.editing [data-edit] { outline: 2px dashed rgba(255,180,84,0.6); outline-offset: 6px; cursor: text; }
+.edit-badge {
+    position: fixed; top: 14px; left: 14px;
+    font: 600 14px var(--font-body);
+    background: var(--warning); color: var(--bg);
+    padding: 6px 12px; border-radius: 999px;
+    z-index: 2000; display: none;
+}
+.editing .edit-badge { display: block; }
+
+/* ===========================================
+   REDUCED MOTION
+   =========================================== */
+@media (prefers-reduced-motion: reduce) {
+    .water svg, .live-dot::before { animation: none; }
+    .reveal { transform: none; }
+}
+</style>
+</head>
+
+<body>
+<div class="deck-viewport">
+<main class="deck-stage" id="deckStage">
+
+    <!-- Rising water behind every slide -->
+    <div class="water" aria-hidden="true">
+        <svg class="back" viewBox="0 0 3840 41" preserveAspectRatio="none"><path d="M0 20 Q240 0 480 20 T960 20 T1440 20 T1920 20 T2400 20 T2880 20 T3360 20 T3840 20 V41 H0 Z" fill="rgba(155,231,239,0.10)"/></svg>
+        <svg viewBox="0 0 3840 41" preserveAspectRatio="none"><path d="M0 22 Q240 4 480 22 T960 22 T1440 22 T1920 22 T2400 22 T2880 22 T3360 22 T3840 22 V41 H0 Z" fill="rgba(63,208,224,0.16)"/></svg>
+        <div class="body"></div>
+    </div>
+
+    <!-- ======================= SLIDE 1: TITLE ======================= -->
+    <!-- SPEAKER NOTES: Hands up if you've locked in for an assignment and only noticed hours later that your water was still full. Same. That's why we built Thirsty Coaster. -->
+    <section class="slide s-title active" data-level="12%"
+        data-notes="Hands up if you've locked in for an assignment and only noticed hours later your water was still full. Same. That's why we built Thirsty Coaster.">
+        <div class="copy">
+            <div class="kicker reveal d1" data-edit>Codex Community Hackathon · SG</div>
+            <h1 class="reveal d2" data-edit><span>Thirsty</span><span class="accent">Coaster</span></h1>
+            <p class="tagline reveal d3" data-edit>You lock in for hours.<br><span class="muted">Your water? Untouched.</span> <em class="slang">Jialat.</em></p>
+        </div>
+        <div class="ring-wrap reveal d4" aria-hidden="true">
+            <svg viewBox="0 0 600 600">
+                <circle class="ring-track" cx="300" cy="300" r="240" fill="none" stroke-width="34"/>
+                <circle class="ring-fill" cx="300" cy="300" r="240" fill="none" stroke-width="34"/>
+            </svg>
+            <div class="ring-center">
+                <div class="big">0 ml</div>
+                <div class="small">since lunch</div>
+            </div>
+        </div>
+        <div class="page-num">01 / 07</div>
+    </section>
+
+    <!-- ======================= SLIDE 2: PROBLEM ======================= -->
+    <!-- SPEAKER NOTES: Today, while y'all have been busy building since 10am, almost 7 hours, how much water have you actually drunk? By Singapore's own HPB guideline you should've had at least 600 ml by now, about two and a half glasses. And studies show losing just 1.4% of your body water already means worse focus, headaches and tasks feeling harder. Exactly what you don't want in a hackathon. -->
+    <section class="slide s-problem" data-level="16%"
+        data-notes="Today, while y'all have been busy building since 10am, almost 7 hours, how much water have you actually drunk? By HPB's guideline you should've had at least 600 ml by now, about two and a half glasses. And just 1.4% dehydration already means worse focus, headaches and tasks feeling harder. Exactly what you don't want in a hackathon.">
+        <div class="kicker reveal d1" data-edit>The problem</div>
+        <div class="problem-grid">
+            <div class="hook">
+                <h2 class="reveal d2" data-edit>6.5 hours of building.<br><span class="accent">How much water have you drunk?</span></h2>
+                <p class="reveal d3" data-edit>SG heat + locked in = forgot to drink. <em class="slang">Sian.</em></p>
+            </div>
+            <div class="should reveal d3">
+                <small data-edit>You should've had at least</small>
+                <div class="amount">600<span class="unit">ml</span></div>
+                <span class="glasses" data-edit>about 2½ glasses since 10am</span>
+            </div>
+        </div>
+        <div class="stat-strip reveal d4">
+            <svg viewBox="0 0 48 48"><path d="M24 6s-12 14-12 22a12 12 0 0 0 24 0c0-8-12-22-12-22z"/><path d="M8 8l32 32"/></svg>
+            <p data-edit>Just <b>1.4% dehydrated</b> → worse focus, headaches, harder tasks.</p>
+        </div>
+        <p class="sources reveal d5" data-edit>Armstrong et al., <i>J Nutr</i> 2012 · 600 ml = HPB's 6 glasses/day (250 ml) over 16 waking hours × 6.5 h (10:00–16:30). Estimate.</p>
+        <div class="page-num">02 / 07</div>
+    </section>
+
+    <!-- ======================= SLIDE 3: SOLUTION ======================= -->
+    <!-- SPEAKER NOTES: Put your cup on the coaster and forget about it. It logs every sip by itself, raises your goal when the room is hot or you've studied long, and nags you with a light and a beep if you go quiet. -->
+    <section class="slide s-feature" data-level="20%"
+        data-notes="Put your cup on the coaster and forget about it. It logs every sip by itself, raises your goal when the room is hot or you've studied long, and nags you with a light and a beep if you go quiet.">
+        <div>
+            <div class="kicker reveal d1" data-edit>The coaster</div>
+            <h2 class="reveal d2" data-edit>Cup down, sip logged. <span class="accent">Steady.</span></h2>
+            <ul class="rows">
+                <li class="reveal d3"><span class="ico"><svg viewBox="0 0 48 48"><path d="M24 6s-12 14-12 22a12 12 0 0 0 24 0c0-8-12-22-12-22z"/></svg></span><span data-edit>Every sip logged automatically</span></li>
+                <li class="reveal d4"><span class="ico"><svg viewBox="0 0 48 48"><path d="M20 30V8a4 4 0 0 1 8 0v22a8 8 0 1 1-8 0z"/><path d="M24 20v14"/></svg></span><span data-edit>Goal adapts to heat + study time</span></li>
+                <li class="reveal d5"><span class="ico"><svg viewBox="0 0 48 48"><path d="M12 34h24l-3-5V20a9 9 0 0 0-18 0v9z"/><path d="M20 40a4 4 0 0 0 8 0"/></svg></span><span data-edit>Forget? LED, beep, dashboard nudge</span></li>
+            </ul>
+        </div>
+        <div class="photo reveal d3">
+            <!-- Shows img/coaster.jpg (a real photo of our coaster) if it exists.
+                 Otherwise falls back to a CC BY 2.0 stock photo (with credit), then to a placeholder. -->
+            <img src="img/coaster.jpg" alt="A glass of water on a study desk next to a laptop"
+                 onerror="if(!this.dataset.tried){this.dataset.tried=1;this.parentElement.classList.add('stock');this.src='img/desk-water.jpg'}else{this.parentElement.classList.remove('stock');this.parentElement.classList.add('missing')}">
+            <div class="credit">Photo: Shixart1985 · CC BY 2.0 · Wikimedia Commons</div>
+            <div class="placeholder"><b>Coaster photo</b><span>drop it here</span><code>docs/img/coaster.jpg</code></div>
+        </div>
+        <div class="page-num">03 / 07</div>
+    </section>
+
+    <!-- ======================= SLIDE 4: AI LIFESTYLE PLAN ======================= -->
+    <!-- SPEAKER NOTES: You fill in one short form about your day: weight, exercise, coffee, sleep, study hours. OpenAI turns it into your own goal and drinking schedule, and the coach card gives live tips based on your plan. -->
+    <section class="slide s-plan" data-level="10%"
+        data-notes="You fill in one short form about your day: weight, exercise, coffee, sleep, study hours. OpenAI turns it into your own goal and drinking schedule, like this real one from our dashboard, and the coach card gives live tips based on your plan.">
+        <div class="kicker reveal d1" data-edit>AI lifestyle plan</div>
+        <h2 class="reveal d2" data-edit>Tell it your day <span class="accent">once.</span></h2>
+        <div class="photo plan-shot reveal d3">
+            <!-- Real screenshot of the live dashboard's "Your plan" card -->
+            <img src="img/dashboard-plan.png" alt="Dashboard plan card: 2,600 ml base goal, a drinking schedule from 07:45 to 23:30, and three AI tips" onerror="this.parentElement.classList.add('missing')">
+            <div class="placeholder"><b>Plan screenshot</b><code>docs/img/dashboard-plan.png</code></div>
+        </div>
+        <div class="plan-row reveal d4">
+            <span class="pill" data-edit>Your own goal</span>
+            <span class="pill ghost" data-edit>Drinking schedule</span>
+            <span class="pill ghost" data-edit>Tips for you</span>
+            <span class="coach-inline" data-edit>+ AI coach, live tips. <em class="slang">Shiok.</em></span>
+        </div>
+        <div class="page-num">04 / 07</div>
+    </section>
+
+    <!-- ======================= SLIDE 5: LIVE DEMO ======================= -->
+    <!-- SPEAKER NOTES: Switch to the coaster now. Press, turn the knob down, press again: the sip shows up on the dashboard. Then show a refill not counting, the lifestyle plan, and wait for the one-minute reminder. -->
+    <section class="slide s-demo" data-level="46%"
+        data-notes="Switch to the coaster now. Press, turn the knob down, press again: the sip shows up on the dashboard. Then show a refill not counting, the lifestyle plan, and wait for the one-minute reminder.">
+        <div class="live-dot reveal d1">LIVE</div>
+        <h2 class="reveal d2" data-edit>Demo time</h2>
+        <p class="reveal d3" data-edit>Real coaster, real sips. <b>Can or not?</b></p>
+    </section>
+
+    <!-- ======================= SLIDE 6: HOW IT WORKS ======================= -->
+    <!-- SPEAKER NOTES: The ESP32 sends every sip and the room temperature over WiFi to our Flask backend, which stores it in SQLite. The dashboard reads it through a JSON API, and OpenAI writes the coach tips and plans. If the AI fails, rule-based fallbacks take over. -->
+    <section class="slide s-arch" data-level="8%"
+        data-notes="The ESP32 sends every sip and the room temperature over WiFi to our Flask backend, which stores it in SQLite. The dashboard reads it through a JSON API, and OpenAI writes coach tips and plans. If the AI fails, rule-based fallbacks take over.">
+        <div class="head">
+            <div>
+                <div class="kicker reveal d1" data-edit>Under the hood</div>
+                <h2 class="reveal d2" data-edit>How it works</h2>
+            </div>
+            <p class="reveal d3" data-edit>AI down? <b>Rule-based fallbacks</b> keep the demo running.</p>
+        </div>
+        <div class="diagram-card reveal d3">
+            <!-- Architecture diagram made with Archify, embedded as an image so its styles stay isolated -->
+            <img src="__DIAGRAM__" alt="ESP32 coaster sends sips and telemetry over WiFi to the Flask backend, which saves to SQLite, serves a JSON API to the web dashboard, and sends prompts to the OpenAI API for tips and the lifestyle plan.">
+        </div>
+        <div class="page-num">06 / 07</div>
+    </section>
+
+    <!-- ======================= SLIDE 7: WHAT'S NEXT ======================= -->
+    <!-- SPEAKER NOTES: Honest bit first: today a knob pretends to be the load cell, so next is a real HX711 scale. Then phone notifications, more than one user, and smart bottles. Past days on the calendar are sample data, and this is wellness guidance, not medical advice. Thank you! -->
+    <section class="slide s-next" data-level="14%"
+        data-notes="Honest bit first: today a knob pretends to be the load cell, so next is a real HX711 scale. Then phone notifications, more than one user, and smart bottles. Past days on the calendar are sample data, and this is wellness guidance, not medical advice. Thank you!">
+        <h2 class="reveal d1" data-edit>What's next</h2>
+        <div class="next-grid">
+            <div class="next-card reveal d2"><strong data-edit>Real HX711 load cell</strong><span data-edit><b>Today:</b> a potentiometer fakes the weight</span></div>
+            <div class="next-card reveal d3"><strong data-edit>Phone notifications</strong></div>
+            <div class="next-card reveal d4"><strong data-edit>Multiple users</strong></div>
+            <div class="next-card reveal d5"><strong data-edit>Smart bottles</strong></div>
+        </div>
+        <p class="footnote reveal d5" data-edit>Past days are sample data. General wellness guidance, not medical advice.</p>
+        <div class="page-num">07 / 07</div>
+    </section>
+
+</main>
+</div>
+
+<div class="notes-panel" id="notesPanel" aria-live="polite"></div>
+<div class="edit-badge">Editing: press E to stop</div>
+
+<script>
+/* ===========================================
+   SLIDE PRESENTATION CONTROLLER
+   - Scales the 1920×1080 stage to the window
+   - Arrow keys / Space / PageUp / PageDown / Home / End
+   - Swipe left/right on touch screens
+   - #n in the URL opens slide n (handy for testing)
+   =========================================== */
+class SlidePresentation {
+    constructor() {
+        this.stage = document.getElementById('deckStage');
+        this.slides = Array.from(document.querySelectorAll('.slide'));
+        this.notes = document.getElementById('notesPanel');
+        this.current = 0;
+        this.setupStageScale();
+        this.setupKeyboardNav();
+        this.setupTouchNav();
+        window.addEventListener('hashchange', () => this.showSlide(this.indexFromHash()));
+        this.showSlide(this.indexFromHash());
+    }
+
+    indexFromHash() {
+        const n = parseInt(location.hash.replace('#', ''), 10);
+        return Number.isFinite(n) ? n - 1 : 0;
+    }
+
+    setupStageScale() {
+        const scale = () => {
+            const f = Math.min(window.innerWidth / 1920, window.innerHeight / 1080);
+            const x = (window.innerWidth - 1920 * f) / 2;
+            const y = (window.innerHeight - 1080 * f) / 2;
+            this.stage.style.transform = `translate(${x}px, ${y}px) scale(${f})`;
+        };
+        scale();
+        window.addEventListener('resize', scale);
+    }
+
+    setupKeyboardNav() {
+        document.addEventListener('keydown', (e) => {
+            // While typing in edit mode, only Escape does anything
+            if (e.target.isContentEditable && e.key !== 'Escape') return;
+            switch (e.key) {
+                case 'ArrowRight': case 'ArrowDown': case ' ': case 'PageDown':
+                    e.preventDefault(); this.showSlide(this.current + 1); break;
+                case 'ArrowLeft': case 'ArrowUp': case 'PageUp':
+                    e.preventDefault(); this.showSlide(this.current - 1); break;
+                case 'Home': this.showSlide(0); break;
+                case 'End': this.showSlide(this.slides.length - 1); break;
+                case 'n': case 'N': this.notes.classList.toggle('show'); break;
+                case 'f': case 'F':
+                    if (!document.fullscreenElement) document.documentElement.requestFullscreen?.();
+                    else document.exitFullscreen?.();
+                    break;
+                case 'e': case 'E': toggleEdit(); break;
+                case 'Escape': if (document.body.classList.contains('editing')) toggleEdit(); break;
+            }
+        });
+    }
+
+    setupTouchNav() {
+        let startX = null;
+        document.addEventListener('touchstart', (e) => { startX = e.touches[0].clientX; }, { passive: true });
+        document.addEventListener('touchend', (e) => {
+            if (startX === null) return;
+            const dx = e.changedTouches[0].clientX - startX;
+            if (Math.abs(dx) > 50) this.showSlide(this.current + (dx < 0 ? 1 : -1));
+            startX = null;
+        });
+    }
+
+    showSlide(index) {
+        this.current = Math.max(0, Math.min(index, this.slides.length - 1));
+        this.slides.forEach((s, i) => {
+            s.classList.toggle('active', i === this.current);
+            s.classList.toggle('visible', i === this.current);
+        });
+        const slide = this.slides[this.current];
+        this.stage.style.setProperty('--level', slide.dataset.level || '10%');
+        this.notes.innerHTML = `<b>${this.current + 1}/${this.slides.length}</b>&nbsp; ${slide.dataset.notes || ''}`;
+        history.replaceState(null, '', '#' + (this.current + 1));
+    }
+}
+
+/* ===========================================
+   INLINE EDITING
+   Press E, click any text, type. Edits are saved in this browser
+   (localStorage). Press E again to stop.
+   =========================================== */
+const EDIT_KEY = 'thirsty-coaster-pitch-v2-edits';
+const editables = Array.from(document.querySelectorAll('[data-edit]'));
+function toggleEdit() {
+    const on = document.body.classList.toggle('editing');
+    editables.forEach(el => el.contentEditable = on ? 'true' : 'false');
+    if (!on) {
+        localStorage.setItem(EDIT_KEY, JSON.stringify(editables.map(el => el.innerHTML)));
+        document.activeElement?.blur();
+    }
+}
+try {
+    const saved = JSON.parse(localStorage.getItem(EDIT_KEY) || 'null');
+    if (Array.isArray(saved) && saved.length === editables.length) saved.forEach((h, i) => editables[i].innerHTML = h);
+} catch (_) { /* ignore bad saved data */ }
+
+new SlidePresentation();
+</script>
+</body>
+</html>
