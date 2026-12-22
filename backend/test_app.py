@@ -1,5 +1,4 @@
 """Run from backend with python -m unittest."""
-import json
 import tempfile
 import unittest
 from datetime import datetime, timedelta
@@ -26,9 +25,7 @@ class BackendTest(unittest.TestCase):
         self.clock = patch.object(app, "now", return_value=datetime(2026, 12, 22, 10)).start()
         patch.object(app, "started", self.clock()).start()
         patch.object(app, "INTERVAL", 1).start()
-        self.plan = patch.object(app.planner, "generate", return_value=None).start()
-        self.ask_patch = patch.object(app.coaching, "ask", return_value=None)
-        self.ask = self.ask_patch.start()
+        self.ask = patch.object(app.planner, "generate", return_value=None).start()
         patch.object(app, "cache", {}).start()
         with app.app.app_context():
             app.init()
@@ -79,9 +76,9 @@ class BackendTest(unittest.TestCase):
         self.assertEqual(self.get("profile"), dict(profile=PROFILE, plan=plan))
         self.assertEqual(self.get("today")["goal_breakdown"], dict(base=2950, heat=400, study=0))
         self.assertIn(self.get("today")["next_scheduled"], plan["schedule"])
-        self.plan.return_value = app.planner.Plan.model_validate(plan)
+        self.ask.return_value = app.planner.Plan.model_validate(dict(plan, source="ai"))
         self.assertEqual(self.post("profile", PROFILE)["source"], "ai")
-        self.plan.return_value.schedule[0].time = "03:00"
+        self.ask.return_value.schedule[0].time = "03:00"
         self.assertEqual(self.post("profile", PROFILE)["source"], "fallback")
         self.ask.reset_mock()
         self.ask.return_value = None
@@ -89,45 +86,84 @@ class BackendTest(unittest.TestCase):
         self.get("coach")
         self.ask.assert_called_once()
 
+    def test_latest_plan_and_cache(self):
+        self.assertFalse(self.get("today")["has_plan"])
+        self.assertIsNone(self.get("today")["next_scheduled"])
+        for kg, goal in [(40, 1500), (150, 4000), (65, 2300)]:
+            data = dict(PROFILE, weight_kg=kg, exercise_min_per_day=0, caffeine_cups=0)
+            plan = self.post("profile", data)
+            self.assertEqual(plan["base_goal_ml"], goal)
+            self.assertEqual(self.get("profile"), dict(profile=data, plan=plan))
+            self.assertTrue(self.get("today")["has_plan"])
+            self.assertEqual(self.get("status")["goal_ml"], goal + 400)
+            self.get("coach")
+            self.assertEqual(self.ask.call_args.args[1]["plan"], plan)
+
+    def test_overnight_and_invalid_plans(self):
+        self.clock.return_value = datetime(2026, 12, 22, 23, 55)
+        data = dict(PROFILE, sleep_time="02:00")
+        plan = self.post("profile", data)
+        ai = app.planner.Plan.model_validate(dict(plan, source="ai", base_goal_ml=2930))
+        ai.schedule[-1].time = "00:15"
+        self.ask.return_value = ai
+        result = self.post("profile", data)
+        self.assertEqual(result["source"], "ai")
+        self.assertEqual(result["base_goal_ml"], 2950)
+        self.assertEqual(self.get("today")["next_scheduled"], result["schedule"][-1])
+        self.clock.return_value += timedelta(minutes=10)
+        self.assertEqual(self.get("today")["next_scheduled"]["time"], "00:15")
+        ai.schedule[-1].time = "02:01"
+        self.assertEqual(self.post("profile", data), plan)
+        ai.schedule = ai.schedule[:5]
+        self.assertEqual(self.post("profile", data), plan)
+
+    def test_clock_sorted_overnight_plan_and_diagnostic(self):
+        plan = self.post("profile", PROFILE)
+        ai = app.planner.Plan.model_validate(dict(plan, source="ai"))
+        ai.schedule[-2].time = "23:30"
+        ai.schedule[-1].time = "00:15"
+        ai.schedule[-1].amount_ml = 200
+        ai.schedule.sort(key=lambda row: row.time)
+        self.ask.return_value = ai
+        result = self.post("profile", PROFILE)
+        self.assertEqual(result["source"], "ai")
+        self.assertEqual(result["schedule"][-1]["time"], "00:15")
+        ai.schedule[-1].time = "00:31"
+        with patch("builtins.print") as log:
+            self.assertEqual(self.post("profile", PROFILE)["source"], "fallback")
+            self.assertIn("00:31 outside 07:30–00:30", log.call_args.args[0])
+
     def test_coach_request_and_cache(self):
-        self.ask_patch.stop()
+        plan = self.post("profile", PROFILE)
         self.post("telemetry", dict(weight_ml=300, temp_c=31, humidity=76, lifted=False))
         self.post("study/start")
         self.post("sip", {"amount_ml": 100})
         self.clock.return_value += timedelta(minutes=12)
         tip = "It's 31°C. Keep water close during your next study session."
-        with patch.dict("os.environ", ENABLE_OPENAI="1", OPENAI_API_KEY="test", OPENAI_MODEL="test-model"), \
-                patch.object(app.coaching, "OpenAI") as sdk, \
-                patch.object(app.time, "monotonic", return_value=100) as timer:
-            create = sdk.return_value.__enter__.return_value.chat.completions.create
-            create.return_value.choices[0].message.content = tip
+        self.ask.reset_mock()
+        self.ask.return_value = app.planner.Message(message=tip)
+        with patch.object(app.time, "monotonic", return_value=100) as timer:
             self.assertEqual(self.get("coach"), {"message": tip})
-            args = create.call_args.kwargs
-            self.assertEqual(args["model"], "test-model")
-            self.assertIn("Singapore", args["messages"][0]["content"])
-            self.assertEqual(json.loads(args["messages"][1]["content"])["today"], {
-                "intake_ml": 100, "goal_ml": 2550, "temp_c": 31, "humidity": 76,
-                "study_minutes": 12, "minutes_since_sip": 12, "studying": True,
-            })
+            context = self.ask.call_args.args[1]
+            self.assertEqual(context["profile"], PROFILE)
+            self.assertEqual(context["plan"], plan)
+            state = context["today"]
+            self.assertEqual(state["goal_ml"], 3500)
+            self.assertEqual(state["study_minutes"], 12)
+            self.assertEqual(state["humidity"], 76)
             timer.return_value = 159
             self.assertEqual(self.get("coach"), {"message": tip})
-            create.assert_called_once()
+            self.ask.assert_called_once()
             timer.return_value = 160
-            create.side_effect = TimeoutError()
+            self.ask.return_value = None
             fallback = self.get("coach")["message"]
-            self.assertIn("12 minutes", fallback)
+            self.assertIn("12 min", fallback)
             self.assertLess(len(fallback.split()), 30)
-            self.assertEqual(create.call_count, 2)
+            self.assertEqual(self.ask.call_count, 2)
 
     def test_coach_fallback(self):
-        self.ask.return_value = "word " * 30
-        fallback = self.get("coach")
-        self.assertIn("30°C", fallback["message"])
-        app.cache.clear()
-        self.ask_patch.stop()
-        with patch.dict("os.environ", OPENAI_API_KEY=""), patch.object(app.coaching, "OpenAI") as sdk:
-            self.assertEqual(self.get("coach"), fallback)
-            sdk.assert_not_called()
+        self.ask.return_value = app.planner.Message(message="word " * 30)
+        self.assertIn("30°C", self.get("coach")["message"])
 
     def test_seed(self):
         self.post("sip", {"amount_ml": 25})

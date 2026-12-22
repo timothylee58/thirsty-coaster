@@ -14,9 +14,9 @@ from flask_cors import CORS
 from pydantic import Field, ValidationError
 
 if __package__:
-    from . import coaching, planner
+    from . import planner
 else:
-    import coaching, planner
+    import planner
 
 ROOT = Path(__file__).resolve().parent
 load_dotenv(ROOT / ".env")
@@ -163,10 +163,8 @@ def save():
     with db() as con:
         con.execute(
             "INSERT INTO profile VALUES(NULL,?,?,?)",
-            (now().isoformat(), p.model_dump_json(), json.dumps(plan)),
+            (now().isoformat(), p.model_dump_json(exclude_unset=True), json.dumps(plan)),
         )
-    with lock:
-        cache.clear()
     return plan
 
 
@@ -305,11 +303,10 @@ cache = {}
 def coach():
     with lock:
         context = profile()
-        state = today()
-        key = (context, state["last_sip_at"], state["studying"], state["goal_ml"])
-        if cache.get("key") != key or time.monotonic() >= cache["expires"]:
-            message = coaching.tip(state, context)
-            cache.update(key=key, message=message, expires=time.monotonic() + 60)
+        # Reuse one tip for 60 seconds unless a different plan was saved.
+        if cache.get("key") != context or time.monotonic() >= cache["expires"]:
+            message = planner.coach(dict(context, today=today()))
+            cache.update(key=context, message=message, expires=time.monotonic() + 60)
         return {"message": cache["message"]}
 
 

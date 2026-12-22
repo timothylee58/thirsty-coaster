@@ -2,14 +2,16 @@ import json
 import os
 from pathlib import Path
 
-import httpx
+try:
+    import httpx2 as httpx
+except ImportError:
+    import httpx
 import tempfile
 import unittest
 from unittest.mock import patch
 from datetime import timedelta
 
-tmp = tempfile.TemporaryDirectory()
-os.environ.update(COASTER_DB=tmp.name + "/test.db", ENABLE_OPENAI="0")
+
 import app
 import planner
 from seed import seed
@@ -18,12 +20,15 @@ from simulate_esp32 import classify
 
 class TestCoaster(unittest.TestCase):
     def setUp(self):
+        tmp = tempfile.TemporaryDirectory(dir=app.ROOT)
+        self.addCleanup(tmp.cleanup)
+        self.addCleanup(patch.stopall)
+        patch.dict(app.app.config, DATABASE=tmp.name + "/test.db").start()
+        patch.dict(os.environ, ENABLE_OPENAI="0").start()
         self.context = app.app.app_context()
         self.context.push()
         self.addCleanup(self.context.pop)
-        for table in ("sips", "study_sessions", "telemetry", "profile"):
-            app.db().execute("DELETE FROM " + table)
-        app.db().commit()
+        app.init()
         app.cache.clear()
         self.client = app.app.test_client()
 
@@ -72,7 +77,7 @@ class TestCoaster(unittest.TestCase):
         self.assertEqual(sum(x["amount_ml"] for x in r["schedule"]), 2950)
         self.assertEqual(app.profile()["plan"], r)
         self.assertEqual(app.today()["goal_ml"], 3350)
-        ai = planner.Plan.model_validate(r)
+        ai = planner.Plan.model_validate(dict(r, source="ai"))
         with patch("planner.generate", return_value=ai):
             self.assertEqual(planner.build(planner.Profile(**data))["source"], "ai")
             ai.schedule[0].time = "04:00"
@@ -91,34 +96,28 @@ class TestCoaster(unittest.TestCase):
         self.assertEqual(self.client.get("/api/sips?date=bad").status_code, 400)
 
     def test_coach(self):
-        with patch("coaching.ask", return_value=None) as call:
+        with patch("planner.generate", return_value=None) as call:
             for _ in range(2):
                 self.assertLess(len(app.coach()["message"].split()), 30)
             self.assertEqual(call.call_count, 1)
 
-    @patch.dict(os.environ, {"OPENAI_API_KEY": "offline-test"}, clear=True)
-    @patch("httpx.Client.send")
+    @patch.dict(os.environ, {"OPENAI_API_KEY": "offline-test", "OPENAI_MODEL": "test-model"}, clear=True)
+    @patch.object(httpx.Client, "send")
     def test_openai_default(self, send):
         # Exercise the installed SDK and its parser without sending profile data.
         fixture = json.loads((app.ROOT.parent / "frontend/mock/profile.json").read_text())
         plan = fixture["plan"]
-        plan.pop("source")
+        plan["source"] = "ai"
         message = {"message": "Take a break between classes."}
-
+        outputs = iter([plan, message])
 
         def respond(request, **kwargs):
-            if request.url.path == "/v1/chat/completions":
-                return httpx.Response(200, request=request, json={
-                    "id": "chat_local", "object": "chat.completion", "created": 1,
-                    "model": "gpt-4.1-mini", "choices": [{"index": 0, "finish_reason": "stop",
-                    "message": {"role": "assistant", "content": message["message"]}}],
-                })
             return httpx.Response(200, request=request, json={
                 "id": "resp_test", "object": "response", "created_at": 1,
                 "model": "gpt-4.1-mini", "status": "completed",
                 "output": [{"id": "msg_test", "type": "message", "role": "assistant",
                             "status": "completed", "content": [{"type": "output_text",
-                            "annotations": [], "text": json.dumps(plan)}]}],
+                            "annotations": [], "text": json.dumps(next(outputs))}]}],
             })
 
         send.side_effect = respond
@@ -127,14 +126,35 @@ class TestCoaster(unittest.TestCase):
         self.assertEqual(self.client.get("/api/profile").json["plan"], result)
         self.assertEqual(self.client.get("/api/coach").json, message)
         self.assertEqual(send.call_count, 2)
-        for call, endpoint in zip(send.call_args_list, ["responses", "chat/completions"]):
+        for call in send.call_args_list:
             request = call.args[0]
-            self.assertEqual(str(request.url), "https://api.openai.com/v1/" + endpoint)
-            self.assertEqual(request.extensions["timeout"]["read"], 30)
-            self.assertFalse(json.loads(request.content)["store"])
+            self.assertEqual(str(request.url), "https://api.openai.com/v1/responses")
+            self.assertEqual(request.extensions["timeout"]["read"], 15)
+            body = json.loads(request.content)
+            self.assertFalse(body["store"])
+            self.assertEqual(body["model"], "test-model")
+            self.assertEqual(body["text"]["format"]["type"], "json_schema")
+
+    @patch.dict(os.environ, {"OPENAI_API_KEY": "offline-test"}, clear=True)
+    @patch.object(httpx.Client, "send")
+    def test_malformed_json_diagnostic(self, send):
+        profile = json.loads((app.ROOT.parent / "frontend/mock/profile.json").read_text())["profile"]
+        send.side_effect = lambda request, **kwargs: httpx.Response(200, request=request, json={
+            "id": "resp_test", "object": "response", "created_at": 1,
+            "model": "test", "status": "completed",
+            "output": [{"id": "msg_test", "type": "message", "role": "assistant",
+                        "status": "completed", "content": [{"type": "output_text",
+                        "annotations": [], "text": '{"private":'}]}],
+        })
+        with patch("builtins.print") as log:
+            result = self.client.post("/api/profile", json=profile).json
+            self.assertEqual(result["source"], "fallback")
+            reason = log.call_args.args[0]
+            self.assertIn("Invalid JSON", reason)
+            self.assertNotIn("private", reason)
 
     @patch.dict(os.environ, {}, clear=True)
-    @patch("httpx.Client.send", side_effect=httpx.ReadTimeout("offline"))
+    @patch.object(httpx.Client, "send", side_effect=httpx.ReadTimeout("offline"))
     def test_local_and_timeout_fallback(self, send):
         profile = json.loads((app.ROOT.parent / "frontend/mock/profile.json").read_text())["profile"]
         for env, expected in [({}, 0), ({"OPENAI_API_KEY": "test", "ENABLE_OPENAI": "0"}, 0),
