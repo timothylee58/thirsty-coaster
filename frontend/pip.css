@@ -27,15 +27,36 @@
 #pip .echo { transform-origin: 80px 130px; }
 #pip :is(.spray,.ooh,.crown) { opacity: 0; }
 #pip[data-mood=happy] .crown, #pip.greeting .spray { opacity: 1; }
-#pip:is([data-mood=waiting],[data-mood=lifted]) .grin { opacity: 0; }
-#pip:is([data-mood=waiting],[data-mood=lifted]) .ooh { opacity: 1; }
-#pip[data-mood=waiting] .body { transform: rotate(-8deg); }
+#pip:is([data-mood=thirsty],[data-mood=lifted]) .grin { opacity: 0; }
+#pip[data-mood=lifted] .ooh { opacity: 1; }
+#pip .thirsty-face { display: none; }
+#pip[data-mood=thirsty] .eyes { visibility: hidden; }
+#pip[data-mood=thirsty] .thirsty-face { display: inline; }
+#pip-trail[data-mood=thirsty]:not(.dizzy)::before {
+  background-image: url("assets/pip-walk.svg#thirsty");
+}
+.winter #pip-trail[data-mood=thirsty]:not(.dizzy)::before {
+  background-image: url("assets/pip-walk.svg#winter-thirsty");
+}
+#pip.parched #water {
+  --face-yellow: color-mix(in hsl, var(--text-warning) 80%, var(--text-success));
+}
+#pip.parched #water stop:first-child { stop-color: color-mix(in srgb, var(--face-yellow) 40%, var(--text-primary)); }
+#pip.parched #water stop:nth-child(2) { stop-color: var(--face-yellow); }
+#pip.parched #water stop:last-child { stop-color: var(--text-warning); }
+#pip-trail.parched[data-mood=thirsty]:not(.dizzy)::before {
+  background-image: url("assets/pip-walk.svg#parched");
+}
+.winter #pip-trail.parched[data-mood=thirsty]:not(.dizzy)::before {
+  background-image: url("assets/pip-walk.svg#winter-parched");
+}
+#pip[data-mood=thirsty] .body { transform: rotate(-8deg); }
 #pip[data-mood=lifted] .jump { transform: translateY(-9px); }
 @media (prefers-reduced-motion: no-preference) {
   #pip .jump { transition: transform .3s ease-out; }
   #pip .body { animation: breathe 4s ease-in-out infinite; }
   #pip .eyes { animation: blink 5s infinite; }
-  #pip:is(:hover,:focus-visible,[data-mood=waiting]) .fin { animation: wave .42s ease-in-out 6 alternate; }
+  #pip:is(:hover,:focus-visible,[data-mood=thirsty]) .fin { animation: wave .42s ease-in-out 6 alternate; }
   #pip.greeting .body { animation: hop 1s both; }
   #pip.greeting .spray { animation: splash .85s both; }
   #pip.greeting .echo { animation: ripple .55s .55s both; }

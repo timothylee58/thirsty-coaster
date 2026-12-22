@@ -1,10 +1,27 @@
 <svg id="ouch" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1280" height="156" viewBox="0 0 1280 156">
   <style>
-    svg:has(#winter:target, #winter-ouch:target) { --gear: inline; }
+    svg:has(#winter:target, #winter-ouch:target, #winter-thirsty:target, #winter-parched:target) { --gear: inline; }
     #ouch:target, svg:has(#winter-ouch:target) { --smile: none; --grimace: inline; }
+    svg:has(#thirsty:target, #winter-thirsty:target, #parched:target, #winter-parched:target) { --smile: none; --pant: inline; }
+    svg:has(#parched:target, #winter-parched:target) {
+      --face-light: lemonchiffon;
+      --face-mid: gold;
+      --face-edge: goldenrod;
+    }
   </style>
   <defs>
     <g id="winter"/><g id="winter-ouch"/>
+    <g id="parched"/><g id="winter-parched"/>
+    <g id="thirsty"/><g id="winter-thirsty"/>
+    <g id="thirsty-face" fill="var(--background-full, midnightblue)">
+      <path d="M47 73q7 0 11-6m13 0q5 6 11 6" fill="none" stroke="var(--background-full, midnightblue)" stroke-linecap="round" stroke-width="4"/>
+      <path d="M45 79h13q0 15-12 7Zm26 0h13q-1 14-12 7Z"/>
+      <path d="M52 97q2-8 13-8t13 8q0 7-13 7t-13-7Z"/>
+      <path fill="var(--text-warning, orange)" d="M60 98q6-3 13 0v7a6.5 6.5 0 0 1-13 0Z"/>
+      <path d="M66 98v5" stroke="var(--background-full, midnightblue)" stroke-width="2" opacity=".45"/>
+      <path fill="var(--text-primary, snow)" d="M100 59q-12 13-7 19a8 8 0 0 0 13-2q2-5-6-17Z"/>
+      <path fill="var(--chart-4, teal)" d="M100 65q-8 10-3 12 9 2 3-12Z"/>
+    </g>
     <g id="knit" stroke-linejoin="round" stroke-linecap="round">
       <!-- Striped scarf, with the loose end trailing behind Pip. -->
       <path fill="var(--text-warning, orange)" d="M103 106q15 5 30 26l-16 6-19-26Z"/>
@@ -21,7 +38,7 @@
       </g>
     </g>
     <radialGradient id="water" cx="34%" cy="24%" r="78%">
-      <stop stop-color="#9be7ef"/><stop offset=".68" stop-color="#3fd0e0"/><stop offset="1" stop-color="#2a8ca8"/>
+      <stop stop-color="var(--face-light, #9be7ef)"/><stop offset=".68" stop-color="var(--face-mid, #3fd0e0)"/><stop offset="1" stop-color="var(--face-edge, #2a8ca8)"/>
     </radialGradient>
     <g id="head">
       <path fill="url(#water)" stroke="#9be7ef" stroke-width="1.5" d="M95 13C78 33 122 44 124 80C127 111 105 123 79 123C51 123 31 108 34 81C38 51 64 46 80 21C85 14 90 11 95 13Z"/>
@@ -35,6 +52,7 @@
       <path style="display:var(--grimace, none)" d="M45 78l12 7-12 4m40-11-12 7 12 4M54 103q10-13 20 0"
             fill="none" stroke="#0b1d33" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
       <ellipse cx="89" cy="97" rx="7" ry="3" fill="#9be7ef"/>
+      <use xlink:href="#thirsty-face" style="display:var(--pant,none)"/>
       <use xlink:href="#knit" style="display:var(--gear,none)"/>
     </g>
     <ellipse id="foot" rx="15" ry="7"/>

@@ -183,7 +183,7 @@ function paths() {
   const lanes = rows.map(r => r.top - gap / 2).concat(area.bottom + gap / 2)
     .filter(line => line >= min && line <= max &&
       rows.every(r => line <= r.top - gap / 2 + 1 || line >= r.bottom + gap / 2 - 1));
-  return {left, right, min, max, lanes, size};
+  return {left, right, min, max, lanes, size, gap};
 }
 
 function nearest(path) {
@@ -218,6 +218,44 @@ window.addEventListener('scroll', clearTracks, {passive:true});
 window.addEventListener('resize', clearTracks);
 $('winter-toggle').addEventListener('click', clearTracks);
 
+// Build only in full-width gaps. Anchor the snowman to the page as Pip moves on.
+let snowman, building = false, untilBuild = 3;
+function clearSnowman() {
+  snowman?.remove();
+  snowman = null;
+  building = false;
+  trail.classList.remove('building');
+}
+function buildSnowman(path, scale) {
+  const area = board.getBoundingClientRect();
+  const height = Math.min(path.gap - 4, scale * .64);
+  snowman = $('snow-friend').content.firstElementChild.cloneNode(true);
+  snowman.style.height = height + 'px';
+  snowman.style.left = x - area.left - side * scale * .61 + 'px';
+  snowman.style.top = crossing - area.top + height / 2 + 'px';
+  snowman.style.setProperty('--face', -side);
+  snowman.addEventListener('animationend', event => {
+    if (event.animationName === 'snowmelt') clearSnowman();
+  });
+  board.append(snowman);
+  building = true;
+  trail.classList.add('building');
+  untilBuild = 35 + Math.random() * 25;
+}
+function checkSnowman() {
+  if (!snowman) return;
+  const rect = snowman.getBoundingClientRect();
+  if (panels.some(panel => {
+    const box = panel.getBoundingClientRect();
+    return box.top < rect.bottom && box.bottom > rect.top;
+  })) clearSnowman();
+}
+const snowLayout = new ResizeObserver(checkSnowman);
+panels.forEach(panel => snowLayout.observe(panel));
+window.addEventListener('resize', clearSnowman);
+$('winter-toggle').addEventListener('click', clearSnowman);
+reducedMotion.addEventListener('change', clearSnowman);
+
 function winterStep(t, dt, path) {
   if (!document.documentElement.classList.contains('winter') || reducedMotion.matches) {
     if (slip) endSlip();
@@ -227,6 +265,11 @@ function winterStep(t, dt, path) {
   const across = crossing !== null;
   const scale = across ? Math.min(size,88) : size;
   const dx = across ? -side : 0, dy = across ? 0 : direction;
+  if (building) {
+    if (lanes.includes(crossing)) return true;
+    clearSnowman();
+    return false;
+  }
   if (slip) {
     // A reflow can move the lane during the fall. Rejoin the normal route immediately.
     if (slip.width !== right || (across ? !lanes.includes(crossing) : y < min || y > max)) {
@@ -241,6 +284,12 @@ function winterStep(t, dt, path) {
   }
   if (t < restUntil || trail.classList.contains('dizzy') || dt <= 0) return false;
   const room = across ? (dx > 0 ? right-x : x-left) : (dy > 0 ? max-y : y-min);
+  untilBuild -= dt;
+  if (untilBuild <= 0 && !snowman && across && lanes.includes(crossing) &&
+      x > left + scale * 1.55 && x < right - scale * 1.55) {
+    buildSnowman(path, scale);
+    return true;
+  }
   untilSlip -= dt;
   if (untilSlip <= 0 && room > scale * 1.4) {
     untilSlip = 20 + Math.random() * 16;
@@ -266,6 +315,7 @@ function winterStep(t, dt, path) {
 }
 
 function stop() {
+  if (building) clearSnowman();
   endSlip();
   impact?.cancel();
   clearTimeout(recovery);
@@ -287,7 +337,7 @@ function park() {
 function stroll() {
   park();
   if (document.hidden || reducedMotion.matches || $('lifestyle').open ||
-      !['idle', 'waiting'].includes(pip.dataset.mood)) return;
+      !['idle', 'thirsty'].includes(pip.dataset.mood)) return;
   const path = paths();
   y = clamp(pip.getBoundingClientRect().top + pip.offsetHeight / 2, path.min, path.max);
   x = path.right;
@@ -580,6 +630,14 @@ for (const target of [pip, trail]) {
 
 // Keep the drop point fixed until both feet settle, then measure the current layout.
 trail.addEventListener('animationend', event => {
+  if (event.animationName === 'pack-snow' && building) {
+    building = false;
+    trail.classList.remove('building');
+    side *= -1;
+    restUntil = 0;
+    untilSlip = Math.max(3, untilSlip);
+    return;
+  }
   if (event.animationName === 'ice-slip') {
     endSlip();
     return;
@@ -616,13 +674,39 @@ function greet() {
   settle = setTimeout(() => pip.classList.remove('greeting'), 1250);
 }
 
-function renderToday(old) {
+// The coach API only supplies text. Distinguish direct reminders from general tips.
+let coachWarning = false, lastDrinkAt = -Infinity;
+function warnsAboutWater(message) {
+  const text = message.toLowerCase().replaceAll('’', "'");
+  return /\b(?:warning|dehydrated|dehydration|overdue|behind (?:on |your )?(?:schedule|goal|hydration)|falling behind|low (?:water )?intake)\b/.test(text)
+    || /\b(?:without (?:a )?(?:sip|water|drink)|haven't (?:had|drunk|logged|sipped)|no (?:water|sips?|drinks?) (?:yet|logged|today))\b/.test(text)
+    || /\b(?:drink (?:some )?water|take a sip|hydrate) now\b/.test(text);
+}
+
+const YELLOW_AFTER_MINUTES = 60;
+function updatePipMood() {
+  const longWait = today.minutes_since_sip >= YELLOW_AFTER_MINUTES;
+  const thirsty = longWait || !today.intake_ml || today.remind || coachWarning;
   const mood = today.lifted ? 'lifted' : today.intake_ml >= today.goal_ml ? 'happy'
-    : today.remind ? 'waiting' : 'idle';
+    : thirsty ? 'thirsty' : 'idle';
+  // Color can change while the expression stays thirsty. Keep Pip mid-stride.
+  const yellow = longWait && mood === 'thirsty';
+  pip.classList.toggle('parched', yellow);
+  trail.classList.toggle('parched', yellow);
   if (pip.dataset.mood !== mood) {
-    pip.dataset.mood = mood;
+    pip.dataset.mood = trail.dataset.mood = mood;
+    pip.title = mood === 'thirsty' ? 'Pip is thirsty' : 'Say hello to Pip';
     if (!drag && !trail.classList.contains('returning')) scheduleWalk();
   }
+  return mood;
+}
+
+function renderToday(old) {
+  if (old && (today.intake_ml > old.intake_ml || today.last_sip_at !== old.last_sip_at)) {
+    coachWarning = false;
+    lastDrinkAt = Date.now();
+  }
+  const mood = updatePipMood();
   if (!drag && !trail.classList.contains('returning') && old && (today.intake_ml > old.intake_ml ||
       (mood === 'happy' && old.intake_ml < old.goal_ml))) greet();
 
@@ -733,9 +817,16 @@ $('study-toggle').onclick = async () => {
 let lastCoachMessage;
 async function loadCoach() {
   if (!connected) return;
+  const requestedAt = Date.now();
   try {
     const coach = await api('coach', { timeout: AI_TIMEOUT_MS });
     if (!coach.message) throw new Error('No message');
+    // Flask can reuse the previous tip for 60 seconds after a drink.
+    if (requestedAt < lastDrinkAt) return;
+    if (requestedAt - lastDrinkAt >= 60000 || coach.message !== lastCoachMessage) {
+      coachWarning = warnsAboutWater(coach.message);
+      updatePipMood();
+    }
     lastCoachMessage = coach.message;
     set('coach-message', lastCoachMessage);
   } catch {
