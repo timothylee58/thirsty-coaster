@@ -147,7 +147,24 @@ async function pollToday() {
   }
 }
 
+// Pip reacts to changes, never to unchanged two-second polls.
+const pip = $('pip');
+let settle;
+function greet() {
+  clearTimeout(settle);
+  pip.classList.remove('greeting');
+  void pip.offsetWidth;
+  pip.classList.add('greeting');
+  settle = setTimeout(() => pip.classList.remove('greeting'), 1250);
+}
+pip.onclick = greet;
 function renderToday(old) {
+  const mood = today.lifted ? 'lifted' : today.intake_ml >= today.goal_ml ? 'happy'
+    : today.remind ? 'waiting' : 'idle';
+  if (pip.dataset.mood !== mood) pip.dataset.mood = mood;
+  if (old && (today.intake_ml > old.intake_ml ||
+      (mood === 'happy' && old.intake_ml < old.goal_ml))) greet();
+
   const data = today;
   const ratio = data.intake_ml / data.goal_ml;
   const temp = data.temp_c == null ? '—' : data.temp_c + '°C';

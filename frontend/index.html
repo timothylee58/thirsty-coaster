@@ -11,6 +11,7 @@
   <link rel="icon" href="assets/coaster.svg" type="image/svg+xml">
   <link rel="preload" href="assets/space-grotesk.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="pip.css">
   <script defer src="app.js"></script>
 </head>
 <body>
@@ -110,6 +111,48 @@
 
       <section class="panel coach" aria-labelledby="coach-title">
         <svg class="ripples" viewBox="0 0 600 140" preserveAspectRatio="none" aria-hidden="true"></svg>
+        <button id="pip" type="button" aria-label="Say hello to Pip, your water drop" title="Say hello to Pip">
+          <svg viewBox="0 0 160 156" aria-hidden="true">
+            <defs>
+              <radialGradient id="water" cx="34%" cy="24%" r="78%">
+                <stop stop-color="var(--accent-200)"/>
+                <stop offset=".68" stop-color="var(--accent-500)"/>
+                <stop offset="1" stop-color="var(--chart-4)"/>
+              </radialGradient>
+            </defs>
+            <ellipse cx="80" cy="135" rx="54" ry="13" fill="var(--background-full)"/>
+            <ellipse cx="80" cy="130" rx="52" ry="12" fill="var(--background-secondary-default)" stroke="var(--accent-500)" stroke-width="3"/>
+            <ellipse class="echo" cx="80" cy="130" rx="40" ry="8" fill="none" stroke="var(--accent-200)" stroke-width="2"/>
+            <g class="spray" fill="var(--accent-200)">
+              <path d="M29 66Q9 61 13 53T29 66M128 58Q135 37 142 44T128 58"/>
+              <circle cx="11" cy="76" r="4"/><circle cx="148" cy="65" r="4"/>
+            </g>
+            <g class="jump">
+              <g class="body">
+                <g fill="var(--accent-500)">
+                  <ellipse cx="60" cy="124" rx="14" ry="7"/>
+                  <ellipse cx="99" cy="124" rx="14" ry="7"/>
+                  <path d="M45 89C22 93 17 118 35 111L49 100Z"/>
+                  <path class="fin" d="M115 93C132 98 151 76 138 73Q130 71 115 81Z"/>
+                </g>
+                <path fill="url(#water)" stroke="var(--accent-200)" stroke-width="1.5"
+                  d="M95 13C78 33 122 44 124 80C127 111 105 123 79 123C51 123 31 108 34 81C38 51 64 46 80 21C85 14 90 11 95 13Z"/>
+                <path d="M48 73Q50 64 61 56" stroke="var(--text-primary)" fill="none" stroke-width="6" stroke-linecap="round"/>
+                <circle cx="67" cy="49" r="2.5" fill="var(--text-primary)"/>
+                <g fill="var(--background-full)">
+                  <g class="eyes">
+                    <ellipse cx="60" cy="86" rx="5" ry="8"/><ellipse cx="92" cy="86" rx="5" ry="8"/>
+                    <g fill="var(--text-primary)"><circle cx="59" cy="83" r="2"/><circle cx="91" cy="83" r="2"/></g>
+                  </g>
+                  <path class="grin" d="M70 94Q76 103 82 94" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"/>
+                  <ellipse class="ooh" cx="76" cy="98" rx="4" ry="5"/>
+                </g>
+                <g fill="var(--accent-200)"><ellipse cx="51" cy="97" rx="6" ry="3"/><ellipse cx="101" cy="97" rx="6" ry="3"/></g>
+                <path class="crown" fill="var(--text-warning)" d="M70 15L64 0L78 7L86 0L94 9L108 4L100 20Z"/>
+              </g>
+            </g>
+          </svg>
+        </button>
         <h2 id="coach-title"><svg aria-hidden="true"><use href="assets/icons.svg#coach"/></svg>AI Hydration Coach</h2>
         <p id="coach-message">Waiting for your coaster…</p>
       </section>
