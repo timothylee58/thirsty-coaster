@@ -1,0 +1,65 @@
+.winter-location { display: flex; align-items: center; gap: .75rem; }
+#winter-toggle {
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  background: var(--background-primary-default);
+  border: 1px solid var(--separator-border);
+  color: var(--text-secondary);
+}
+#winter-toggle svg {
+  width: 1.375rem;
+  height: 1.375rem;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.65;
+  fill: none;
+  transition: rotate .4s ease;
+}
+#winter-toggle:hover svg { rotate: 60deg; }
+#winter-toggle[aria-pressed=true] {
+  color: var(--accent-200);
+  background: color-mix(in srgb, var(--chart-4) 30%, var(--background-full));
+  border-color: color-mix(in srgb, var(--accent-200) 40%, transparent);
+  box-shadow: inset 0 0 .75rem color-mix(in srgb, var(--accent-200) 15%, transparent);
+}
+.winter body {
+  background-image: radial-gradient(ellipse at 68% -20%, color-mix(in srgb, var(--chart-4) 25%, transparent), transparent 65%);
+  background-attachment: fixed;
+}
+.winter .panel { border-block-start-color: color-mix(in srgb, var(--accent-200) 35%, transparent); }
+#flurries { position: fixed; inset: 0; pointer-events: none; z-index: 1; }
+.knit { display: none; }
+.winter .knit { display: inline; }
+.winter #pip .crown { visibility: hidden; }
+.winter #pip-trail::before { background-image: url('assets/pip-walk.svg#winter'); }
+.winter #pip-trail.dizzy::before { background-image: url('assets/pip-walk.svg#winter-ouch'); }
+.winter #pip-trail:not(.dizzy,.dragging,.flying,.splat,.stuck,.landing) {
+  clip-path: inset(0 12% 6% round 22%);
+}
+@media (max-width: 58rem) {
+  .winter-location { gap: .375rem; }
+  .conditions { gap: .625rem; }
+}
+@media (max-width: 32rem) {
+  .conditions { gap: .25rem; justify-content: space-between; }
+  .conditions .reading { font-size: 1rem; gap: .25rem; }
+  .location svg { display: none; }
+}
+@media (max-width: 22rem) {
+  .conditions .reading svg { width: 1rem; }
+  #winter-toggle { width: 2.25rem; height: 2.25rem; }
+}
+@media (min-width: 48.0625rem) and (max-width: 60rem) {
+  .header-inner:has(#simulate:not([hidden])) {
+    flex-wrap: wrap;
+    padding-block: 1rem;
+    gap: 1rem;
+  }
+  .header-inner:has(#simulate:not([hidden])) .conditions {
+    inline-size: 100%;
+    justify-content: space-between;
+  }
+}

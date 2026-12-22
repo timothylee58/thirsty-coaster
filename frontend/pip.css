@@ -196,7 +196,7 @@ body:has(#pip-trail.returning) :is(.panel > :not(.ripples), .header-inner, #remi
   height: 100%;
   pointer-events: none;
   z-index: 1;
-  animation: stars-fade 4.1s both;
+  animation: stars-fade 6.68s both;
 }
 .pip-ouch {
   position: absolute;
@@ -315,4 +315,43 @@ body:has(#pip-trail.returning) :is(.panel > :not(.ripples), .header-inner, #remi
   35% { transform: scale(1, .86) rotate(24deg); }
   67% { transform: scale(1.15, .92) rotate(-13deg); }
   100% { transform: none; }
+}
+
+#pip-trail .recovering, #pip-trail.sitting::before { display: none; }
+#pip-trail.dizzy.sitting { opacity: .96; }
+#pip-trail.sitting .recovering {
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.sitting .pip-torso {
+  transform-origin: 80px 120px;
+  animation: pip-rise 2.6s ease-in-out both;
+}
+.sitting .rub {
+  transform-origin: 112px 88px;
+  animation: head-rub 2.6s ease-in-out both;
+}
+.sitting .sit-foot {
+  transform-origin: 39px 140px;
+  animation: tuck-feet 2.6s ease-in-out both;
+  --tuck: 22px;
+}
+.sitting .sit-foot + .sit-foot { transform-origin: 121px 140px; --tuck: -22px; }
+@keyframes pip-rise {
+  0%,100% { transform: none; }
+  10% { transform: translateY(16px) scale(1.12,.76); }
+  20%,55% { transform: translateY(13px) rotate(-7deg) scale(1.05,.91); }
+  68% { transform: translateY(15px) rotate(-13deg) scale(1.1,.81); }
+  91% { transform: translateY(-2px) rotate(5deg) scale(.97,1.04); }
+}
+@keyframes head-rub {
+  0%, 86%, 100% { transform: rotate(144deg); }
+  16%, 32%, 48%, 64% { transform: rotate(-18deg); }
+  24%, 40%, 56% { transform: rotate(12deg); }
+}
+@keyframes tuck-feet {
+  0%, 85%, 100% { transform: translateX(var(--tuck)) scaleY(.75); }
+  15%, 56% { transform: none; }
 }

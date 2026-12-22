@@ -121,6 +121,11 @@ async function pollToday() {
     currentDay = day;
     today = USE_MOCK ? applyDemo(raw) : raw;
     renderToday(old);
+    if (!changedDay && old && today.intake_ml > old.intake_ml) {
+      window.dispatchEvent(new CustomEvent('coaster-sip', {
+        detail: Math.max(1, today.sips.length - old.sips.length)
+      }));
+    }
     const reconnected = !connected;
     connection(true);
     const changedTotals = old?.intake_ml !== today.intake_ml || old?.goal_ml !== today.goal_ml;
@@ -202,7 +207,7 @@ function stop() {
   impact?.cancel();
   clearTimeout(recovery);
   streakMark?.remove();
-  trail.classList.remove('dizzy', 'splat', 'stuck', 'peeling');
+  trail.classList.remove('dizzy', 'sitting', 'splat', 'stuck', 'peeling');
   trail.querySelectorAll('.spray').forEach(drop => drop.remove());
   cancelAnimationFrame(walkFrame);
   clearTimeout(restartWalk);
@@ -309,10 +314,7 @@ function squish(nx, ny, speed) {
 function land(dizzy) {
   trail.classList.remove('flying', 'splat');
   trail.classList.add('landing');
-  if (dizzy) {
-    trail.classList.add('dizzy');
-    recovery = setTimeout(() => trail.classList.remove('dizzy'), 4100);
-  }
+  if (dizzy) trail.classList.add('dizzy');
 }
 
 function splat(size) {
@@ -515,8 +517,16 @@ for (const target of [pip, trail]) {
 // Keep the drop point fixed until both feet settle, then measure the current layout.
 trail.addEventListener('animationend', event => {
   if (event.animationName === 'pool-reform' && trail.classList.contains('splat')) return land(true);
-  if (event.animationName !== 'pip-land' || !trail.classList.contains('landing')) return;
-  trail.classList.remove('landing');
+  if (event.animationName === 'pip-land' && trail.classList.contains('landing')) {
+    trail.classList.remove('landing');
+    if (trail.classList.contains('dizzy')) {
+      trail.classList.add('sitting');
+      return;
+    }
+  } else if (event.animationName === 'pip-rise' && trail.classList.contains('sitting')) {
+    trail.classList.remove('sitting');
+    recovery = setTimeout(() => trail.classList.remove('dizzy'), 3600);
+  } else return;
   home = nearest(paths());
   wobbleStart = lastTime = performance.now();
   walkFrame = requestAnimationFrame(step);
@@ -989,6 +999,10 @@ let celebratedDay;
 function celebrate() {
   if (celebratedDay === currentDay || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   celebratedDay = currentDay;
+  if (document.documentElement.classList.contains('winter')) {
+    window.dispatchEvent(new Event('coaster-goal'));
+    return;
+  }
   const snow = element('div');
   snow.className = 'snow';
   snow.setAttribute('aria-hidden', 'true');

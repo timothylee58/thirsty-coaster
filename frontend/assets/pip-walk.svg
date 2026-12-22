@@ -1,8 +1,25 @@
 <svg id="ouch" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1280" height="156" viewBox="0 0 1280 156">
   <style>
-    #ouch:target { --smile: none; --grimace: inline; }
+    svg:has(#winter:target, #winter-ouch:target) { --gear: inline; }
+    #ouch:target, svg:has(#winter-ouch:target) { --smile: none; --grimace: inline; }
   </style>
   <defs>
+    <g id="winter"/><g id="winter-ouch"/>
+    <g id="knit" stroke-linejoin="round" stroke-linecap="round">
+      <!-- Striped scarf, with the loose end trailing behind Pip. -->
+      <path fill="var(--text-warning, orange)" d="M103 106q15 5 30 26l-16 6-19-26Z"/>
+      <path d="M114 128l11-5m-6 15 2 4m3-6 2 4m3-6 2 4" stroke="var(--text-primary, snow)" stroke-width="3"/>
+      <path fill="var(--text-warning, orange)" d="M43 104Q79 119 115 102L117 114Q81 133 42 115Z"/>
+      <path d="M56 110l-1 8m9-6-1 8m35-9 2 7" stroke="var(--text-primary, snow)" stroke-width="4"/>
+      <!-- Ribbed wool hat with a rolled brim and pom-pom. -->
+      <g transform="rotate(9 85 45)">
+        <path fill="var(--text-warning, orange)" d="M49 51Q55 9 90 12Q118 14 121 50Z"/>
+        <path fill="none" d="M66 41Q71 22 86 15M82 42Q82 24 90 16M100 42Q101 27 94 16" stroke="var(--background-full, midnightblue)" stroke-opacity=".18" stroke-width="4"/>
+        <rect x="44" y="39" width="82" height="17" rx="8" fill="var(--text-primary, snow)"/>
+        <path d="M56 46v5m9-5v5m9-5v5m9-5v5m9-5v5m9-5v5m9-5v5m8-5v5" stroke="var(--accent-200, lightblue)" stroke-width="3"/>
+        <circle cx="92" cy="11" r="10" fill="var(--text-primary, snow)"/>
+      </g>
+    </g>
     <radialGradient id="water" cx="34%" cy="24%" r="78%">
       <stop stop-color="#9be7ef"/><stop offset=".68" stop-color="#3fd0e0"/><stop offset="1" stop-color="#2a8ca8"/>
     </radialGradient>
@@ -18,6 +35,7 @@
       <path style="display:var(--grimace, none)" d="M45 78l12 7-12 4m40-11-12 7 12 4M54 103q10-13 20 0"
             fill="none" stroke="#0b1d33" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
       <ellipse cx="89" cy="97" rx="7" ry="3" fill="#9be7ef"/>
+      <use xlink:href="#knit" style="display:var(--gear,none)"/>
     </g>
     <ellipse id="foot" rx="15" ry="7"/>
     <path id="arm" fill="#3fd0e0" stroke="#9be7ef" stroke-width="1.5" d="M-7 0C-9 15-5 25 2 25S12 12 7 0"/>

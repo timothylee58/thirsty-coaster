@@ -596,3 +596,15 @@ input[type=range] { padding: 0; cursor: pointer; min-height: 1.5rem; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+.conditions { flex-wrap: wrap; }
+@media (max-width: 30rem) {
+  .conditions { justify-content: space-between; gap: .5rem; }
+  .conditions .reading { gap: .25rem; font-size: 1rem; }
+  .header-inner:not(:has(#simulate:not([hidden]))) #connection {
+    position: absolute;
+    inset-inline-end: 0;
+    inset-block-start: 1.25rem;
+  }
+  .header-inner:has(#connection[data-state="offline"]) h1 { max-inline-size: 10rem; }
+}
