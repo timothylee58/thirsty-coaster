@@ -23,10 +23,18 @@ class BackendTest(unittest.TestCase):
         self.addCleanup(setattr, app.app, "static_folder", app.app.static_folder)
         app.app.static_folder = str(self.folder)
         self.clock = patch.object(app, "now", return_value=datetime(2026, 12, 22, 10)).start()
+<<<<<<< HEAD
         patch.object(app, "started", self.clock()).start()
         patch.object(app, "INTERVAL", 1).start()
         self.ask = patch.object(app.planner, "generate", return_value=None).start()
         patch.object(app, "cache", {}).start()
+=======
+        patch.object(app, "started_at", self.clock()).start()
+        patch.object(app, "REMIND_AFTER_MIN", 1).start()
+        self.ask_patch = patch.object(app.coaching, "ask", return_value=None)
+        self.ask = self.ask_patch.start()
+        patch.object(app, "coach_cache", {}).start()
+>>>>>>> 04b3a04 (backend: AI coach)
         with app.app.app_context():
             app.init()
         self.client = app.app.test_client()
@@ -85,6 +93,46 @@ class BackendTest(unittest.TestCase):
         self.assertLess(len(self.get("coach")["message"].split()), 30)
         self.get("coach")
         self.ask.assert_called_once()
+
+    def test_coach_request_and_cache(self):
+        self.ask_patch.stop()
+        self.post("telemetry", dict(weight_ml=300, temp_c=31, humidity=76, lifted=False))
+        self.post("study/start")
+        self.post("sip", {"amount_ml": 100})
+        self.clock.return_value += timedelta(minutes=12)
+        tip = "It's 31°C. Keep water close during your next study session."
+        with patch.dict("os.environ", OPENAI_API_KEY="test", OPENAI_MODEL="test-model"), \
+                patch.object(app.coaching, "OpenAI") as sdk, \
+                patch.object(app.time, "monotonic", return_value=100) as timer:
+            create = sdk.return_value.__enter__.return_value.chat.completions.create
+            create.return_value.choices[0].message.content = tip
+            self.assertEqual(self.get("coach"), {"message": tip})
+            args = create.call_args.kwargs
+            self.assertEqual(args["model"], "test-model")
+            self.assertIn("Singapore", args["messages"][0]["content"])
+            self.assertEqual(json.loads(args["messages"][1]["content"])["today"], {
+                "intake_ml": 100, "goal_ml": 2550, "temp_c": 31, "humidity": 76,
+                "study_minutes": 12, "minutes_since_sip": 12, "studying": True,
+            })
+            timer.return_value = 159
+            self.assertEqual(self.get("coach"), {"message": tip})
+            create.assert_called_once()
+            timer.return_value = 160
+            create.side_effect = TimeoutError()
+            fallback = self.get("coach")["message"]
+            self.assertIn("12 minutes", fallback)
+            self.assertLess(len(fallback.split()), 30)
+            self.assertEqual(create.call_count, 2)
+
+    def test_coach_fallback(self):
+        self.ask.return_value = "word " * 30
+        fallback = self.get("coach")
+        self.assertIn("30°C", fallback["message"])
+        app.coach_cache.clear()
+        self.ask_patch.stop()
+        with patch.dict("os.environ", OPENAI_API_KEY=""), patch.object(app.coaching, "OpenAI") as sdk:
+            self.assertEqual(self.get("coach"), fallback)
+            sdk.assert_not_called()
 
     def test_seed(self):
         self.post("sip", {"amount_ml": 25})
