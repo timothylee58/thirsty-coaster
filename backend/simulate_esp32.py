@@ -2,12 +2,37 @@
 
 import argparse
 import os
+import random
 import time
 import requests
 
 
 def classify(before, after):
     return before - after if before - after > 10 else 0
+
+
+def simulate(api):
+    weight = 500
+    tick = 0
+    while True:
+        try:
+            # Lift every 30 seconds, then drink or refill on put-down.
+            if tick and tick % 6 == 0:
+                if weight < 120:
+                    weight = 500
+                else:
+                    amount = random.randint(40, 120)
+                    requests.post(api + "/sip", json={"amount_ml": amount}, timeout=2).raise_for_status()
+                    weight -= amount
+            reading = dict(weight_ml=weight, temp_c=30.5, humidity=72, lifted=tick % 6 == 5)
+            requests.post(api + "/telemetry", json=reading, timeout=2).raise_for_status()
+            status = requests.get(api + "/status", timeout=2)
+            status.raise_for_status()
+            print(status.json())
+        except requests.RequestException as error:
+            print("Connection issue:", error)
+        tick += 1
+        time.sleep(5)
 
 
 def main():
@@ -23,7 +48,10 @@ def main():
     parser.add_argument(
         "--auto", type=float, help="Seconds between simulated cup movements"
     )
+    parser.add_argument("--demo", action="store_true", help="Random drinks every 30 seconds with periodic refills")
     args = parser.parse_args()
+    if args.demo:
+        return simulate(args.url.rstrip("/") + "/api")
     if (
         args.once is not None
         and not 0 <= args.once <= 500

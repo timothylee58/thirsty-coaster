@@ -13,7 +13,10 @@ from flask import Flask, g, request, abort
 from flask_cors import CORS
 from pydantic import Field, ValidationError
 
-import planner
+if __package__:
+    from . import planner
+else:
+    import planner
 
 ROOT = Path(__file__).resolve().parent
 load_dotenv(ROOT / ".env")

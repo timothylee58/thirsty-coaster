@@ -17,7 +17,7 @@ In a second terminal, run the simulated ESP32.
 PORT=5055 .venv/bin/python backend/simulate_esp32.py --once 120
 ```
 
-Omit `--once 120` for interactive lift and return. Enter a lower volume to simulate a sip or a higher volume to refill. Changes of 10 ml or less are ignored. Use `--auto 15` for repeated movements. Simulated sips persist like sensor readings. Wait a minute without a sip for the reminder.
+Omit `--once 120` for interactive lift and return. Enter a lower volume to simulate a sip or a higher volume to refill. Changes of 10 ml or less are ignored. Use `--auto 15` for repeated movements or `--demo` for random drinks every 30 seconds. Simulated sips persist like sensor readings. Wait a minute without a sip for the reminder.
 
 ## Configuration
 
