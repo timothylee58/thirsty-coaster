@@ -1,0 +1,228 @@
+<!doctype html>
+<html data-type="software" lang="en-SG" dir="ltr" class="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="page-type" content="software">
+  <meta name="site-kind" content="software">
+  <meta name="description" content="See today’s water intake, study time, room temperature and your personal drinking schedule.">
+  <title>Thirsty Coaster · Water intake</title>
+  <link rel="icon" href="assets/coaster.svg" type="image/svg+xml">
+  <link rel="preload" href="assets/space-grotesk.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="preconnect" href="https://cdn.jsdelivr.net">
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to water intake</a>
+  <header class="topbar">
+    <div class="wrap header-inner">
+      <h1><img src="assets/coaster.svg" width="44" height="44" alt="">Thirsty Coaster</h1>
+      <div class="conditions">
+        <span class="reading">
+          <svg aria-hidden="true"><use href="assets/icons.svg#temp"/></svg>
+          <span class="sr-only">Room temperature</span><span id="temperature">…°C</span>
+        </span>
+        <span class="reading">
+          <svg aria-hidden="true"><use href="assets/icons.svg#humidity"/></svg>
+          <span class="sr-only">Humidity</span><span id="humidity">…%</span>
+        </span>
+        <button type="button" class="pill outline" id="simulate" hidden>
+          <svg aria-hidden="true"><use href="assets/icons.svg#sip"/></svg>Simulate sip
+        </button>
+        <span id="connection" role="status" data-state="waiting">Connecting</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap" id="main">
+    <div id="reminder" role="alert" hidden>
+      <svg aria-hidden="true"><use href="assets/icons.svg#drop"/></svg>
+      <span></span>
+    </div>
+    <noscript>Turn on JavaScript to display your water intake.</noscript>
+
+    <div class="dashboard">
+      <section class="panel intake" aria-labelledby="intake-title">
+        <div class="heading">
+          <h2 id="intake-title">Today’s intake</h2>
+          <span class="date text-caption-1-medium">
+            <svg aria-hidden="true"><use href="assets/icons.svg#calendar"/></svg>
+            <time id="today-date"></time>
+          </span>
+        </div>
+
+        <div class="gauge" id="gauge" role="progressbar" aria-labelledby="intake-title" aria-valuemin="0">
+          <svg class="dial" viewBox="0 0 280 280" aria-hidden="true">
+            <circle class="track" cx="140" cy="140" r="130"/>
+            <circle id="arc" cx="140" cy="140" r="130" pathLength="100" transform="rotate(-90 140 140)"/>
+            <g id="marker" visibility="hidden"><circle cx="140" cy="10" r="5"/></g>
+          </svg>
+          <div class="gauge-copy">
+            <span class="percent"><svg aria-hidden="true"><use href="assets/icons.svg#drop"/></svg><span id="percent">…</span></span>
+            <span class="fraction"><strong id="intake">…</strong> <span class="denominator">/ <span id="goal">…</span> ml</span></span>
+          </div>
+        </div>
+
+        <div class="intake-bottom">
+          <div class="last-sip">
+            <svg aria-hidden="true"><use href="assets/icons.svg#time"/></svg>
+            <div><span class="text-caption-1-medium">Last sip</span>
+              <time id="last-sip">…</time>
+            </div>
+          </div>
+          <div class="study-controls">
+            <span id="duration" aria-label="Study time"></span>
+            <button type="button" id="study-toggle" class="pill" disabled>
+              <svg aria-hidden="true"><use href="assets/icons.svg#play"/></svg>
+              <span>Start Study</span>
+            </button>
+          </div>
+        </div>
+        <p id="study-error" role="alert" hidden></p>
+      </section>
+
+      <section class="panel breakdown" aria-labelledby="goal-title">
+        <div class="heading">
+          <h2 id="goal-title">Why today’s goal is higher</h2>
+          <strong class="goal-total"><span id="goal-total">…</span> ml</strong>
+        </div>
+        <div class="segments" aria-hidden="true">
+          <span class="base"></span><span class="heat"></span><span class="study"></span>
+        </div>
+        <dl>
+          <div class="base">
+            <dt><svg aria-hidden="true"><use href="assets/icons.svg#base"/></svg><span id="base-label">Daily base</span></dt>
+            <dd id="base">…</dd>
+          </div>
+          <div class="heat">
+            <dt><svg aria-hidden="true"><use href="assets/icons.svg#heat"/></svg>
+              <span>Room temperature <small id="heat-detail"></small></span></dt>
+            <dd id="heat">…</dd>
+          </div>
+          <div class="study">
+            <dt><svg aria-hidden="true"><use href="assets/icons.svg#study"/></svg>
+              <span>Study time <small id="study-detail"></small></span></dt>
+            <dd id="study">…</dd>
+          </div>
+        </dl>
+      </section>
+
+      <section class="panel coach" aria-labelledby="coach-title">
+        <svg class="ripples" viewBox="0 0 600 140" preserveAspectRatio="none" aria-hidden="true"></svg>
+        <h2 id="coach-title"><svg aria-hidden="true"><use href="assets/icons.svg#coach"/></svg>AI Hydration Coach</h2>
+        <p id="coach-message">Waiting for your coaster…</p>
+      </section>
+
+      <section class="panel plan" aria-labelledby="plan-title">
+        <div class="heading">
+          <h2 id="plan-title">Your plan</h2>
+          <button type="button" class="pill outline" id="edit" aria-haspopup="dialog">Edit lifestyle</button>
+        </div>
+        <p class="plan-summary"><strong id="plan-base"></strong> <span id="rationale"></span></p>
+        <ol id="schedule" aria-label="Scheduled drinks"></ol>
+        <ul id="tips"></ul>
+      </section>
+
+      <section class="panel log" aria-labelledby="log-title">
+        <div class="heading">
+          <div class="plan-title">
+            <h2 id="log-title">Today’s sips</h2>
+            <span id="sip-count" class="text-caption-1-medium"></span>
+          </div>
+        </div>
+        <ol id="sips"></ol>
+        <p id="empty">Loading sips…</p>
+        <p id="announcement" class="sr-only" role="status"></p>
+      </section>
+
+      <section class="panel weekly" aria-labelledby="weekly-title">
+        <h2 id="weekly-title">Weekly stats</h2>
+        <dl>
+          <div><dt>Daily average</dt><dd id="average">…</dd></div>
+          <div><dt>Goal streak</dt><dd id="streak">…</dd></div>
+          <div><dt>Best day</dt><dd id="best">…</dd></div>
+          <div><dt>Worst day</dt><dd id="worst">…</dd></div>
+        </dl>
+      </section>
+
+      <section class="panel calendar" aria-labelledby="calendar-title">
+        <div>
+          <h2 id="calendar-title">Last five weeks</h2>
+          <div class="weekdays" aria-hidden="true">
+            <span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span>
+            <span>Fri</span><span>Sat</span><span>Sun</span>
+          </div>
+          <div id="days" role="group" aria-label="Water intake by date"></div>
+          <p id="calendar-status" role="status"></p>
+          <div class="scale text-caption-1-medium">0% <i></i><i></i><i></i><i></i> 100% of goal</div>
+        </div>
+        <div class="detail">
+          <h2 id="selected-date"></h2>
+          <p id="selected-volume"></p>
+          <p id="selected-status" role="status"></p>
+          <div class="chart" id="chart" hidden>
+            <canvas id="history-plot" aria-hidden="true" hidden></canvas>
+            <div id="offline-plot" aria-hidden="true" hidden></div>
+          </div>
+          <ol id="selected-sips" aria-label="Sips on selected date"></ol>
+        </div>
+      </section>
+    </div>
+  </main>
+  <dialog id="lifestyle" aria-labelledby="form-title">
+    <form id="profile" action="/api/profile" method="post">
+      <div class="heading">
+        <h2 id="form-title">Tell us about your day</h2>
+        <button type="button" id="cancel" aria-label="Close lifestyle form">×</button>
+      </div>
+      <div class="fields">
+        <label>Weight (kg)
+          <input type="number" name="weight_kg" min="1" max="500" step="0.1" value="65" required>
+        </label>
+        <div>
+          <label for="cups">Caffeine (cups/day)</label>
+          <div class="stepper">
+            <button type="button" aria-label="One fewer cup" id="minus">−</button>
+            <input id="cups" name="caffeine_cups" type="number" min="0" max="6" value="2" required>
+            <button type="button" aria-label="One more cup" id="plus">+</button>
+          </div>
+        </div>
+        <fieldset class="wide">
+          <legend>Activity level</legend>
+          <div class="activities">
+            <label><input name="activity_level" type="radio" value="sitting" checked>Mostly sitting</label>
+            <label><input name="activity_level" type="radio" value="walking">Some walking</label>
+            <label><input name="activity_level" type="radio" value="active">Very active</label>
+          </div>
+        </fieldset>
+        <label class="wide">Exercise per day <span class="output" id="exercise-value"></span>
+          <input aria-label="Exercise per day in minutes" name="exercise_min_per_day" type="range" min="0" max="120" step="1" value="30">
+        </label>
+        <label>Wake time<input name="wake_time" type="time" required value="07:30"></label>
+        <label>Sleep time<input name="sleep_time" type="time" required value="23:30"></label>
+        <label class="wide">Study per day <span class="output" id="study-value"></span>
+          <input aria-label="Study hours per day" name="study_hours_per_day" type="range" min="0" max="12" value="6">
+        </label>
+        <label class="wide">Anything else? <span class="text-caption-1-medium">Optional</span>
+          <textarea name="notes" rows="2" maxlength="500" placeholder="I play badminton on Tuesdays"></textarea>
+        </label>
+      </div>
+      <p class="text-caption-1-medium" id="privacy"></p>
+      <p id="form-error" role="alert" hidden></p>
+      <button type="submit" id="build" class="pill">
+        <svg aria-hidden="true"><use href="assets/icons.svg#drop"/></svg><span>Build my plan</span>
+      </button>
+      <p class="text-caption-1-medium disclaimer">General wellness guidance, not medical advice.</p>
+    </form>
+  </dialog>
+
+  <template id="sip-row">
+    <li>
+      <svg aria-hidden="true"><use href="assets/icons.svg#drop"/></svg>
+      <time></time><strong></strong>
+    </li>
+  </template>
+</body>
+</html>

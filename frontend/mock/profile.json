@@ -1,0 +1,64 @@
+{
+  "profile": {
+    "weight_kg": 50,
+    "activity_level": "sitting",
+    "exercise_min_per_day": 15,
+    "caffeine_cups": 1,
+    "wake_time": "07:30",
+    "sleep_time": "23:30",
+    "study_hours_per_day": 5,
+    "notes": "I study in the library in the afternoons and walk home after class."
+  },
+  "plan": {
+    "base_goal_ml": 2000,
+    "rationale": "Eight drinks across your day, with a break after your afternoon walk.",
+    "schedule": [
+      {
+        "time": "07:45",
+        "amount_ml": 250,
+        "note": "After waking"
+      },
+      {
+        "time": "09:15",
+        "amount_ml": 250,
+        "note": "Before class"
+      },
+      {
+        "time": "10:30",
+        "amount_ml": 250,
+        "note": "Morning break"
+      },
+      {
+        "time": "12:00",
+        "amount_ml": 250,
+        "note": "Before lunch"
+      },
+      {
+        "time": "14:30",
+        "amount_ml": 250,
+        "note": "Study break"
+      },
+      {
+        "time": "17:00",
+        "amount_ml": 250,
+        "note": "After exercise"
+      },
+      {
+        "time": "19:30",
+        "amount_ml": 250,
+        "note": "After dinner"
+      },
+      {
+        "time": "22:00",
+        "amount_ml": 250,
+        "note": "Wind down"
+      }
+    ],
+    "tips": [
+      "Fill your glass before class.",
+      "Keep water by your books.",
+      "Refill after your walk home."
+    ],
+    "source": "fallback"
+  }
+}

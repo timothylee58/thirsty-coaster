@@ -1,0 +1,152 @@
+[
+  {
+    "date": "2026-11-23",
+    "intake_ml": 2110,
+    "goal_ml": 2450
+  },
+  {
+    "date": "2026-11-24",
+    "intake_ml": 2470,
+    "goal_ml": 2350
+  },
+  {
+    "date": "2026-11-25",
+    "intake_ml": 2390,
+    "goal_ml": 2650
+  },
+  {
+    "date": "2026-11-26",
+    "intake_ml": 1840,
+    "goal_ml": 2400
+  },
+  {
+    "date": "2026-11-27",
+    "intake_ml": 2600,
+    "goal_ml": 2600
+  },
+  {
+    "date": "2026-11-28",
+    "intake_ml": 2020,
+    "goal_ml": 2300
+  },
+  {
+    "date": "2026-11-29",
+    "intake_ml": 1740,
+    "goal_ml": 2350
+  },
+  {
+    "date": "2026-11-30",
+    "intake_ml": 2380,
+    "goal_ml": 2450
+  },
+  {
+    "date": "2026-12-01",
+    "intake_ml": 2170,
+    "goal_ml": 2400
+  },
+  {
+    "date": "2026-12-02",
+    "intake_ml": 2490,
+    "goal_ml": 2400
+  },
+  {
+    "date": "2026-12-03",
+    "intake_ml": 2700,
+    "goal_ml": 2550
+  },
+  {
+    "date": "2026-12-04",
+    "intake_ml": 2060,
+    "goal_ml": 2500
+  },
+  {
+    "date": "2026-12-05",
+    "intake_ml": 2610,
+    "goal_ml": 2600
+  },
+  {
+    "date": "2026-12-06",
+    "intake_ml": 1960,
+    "goal_ml": 2250
+  },
+  {
+    "date": "2026-12-07",
+    "intake_ml": 2470,
+    "goal_ml": 2500
+  },
+  {
+    "date": "2026-12-08",
+    "intake_ml": 2210,
+    "goal_ml": 2400
+  },
+  {
+    "date": "2026-12-09",
+    "intake_ml": 2650,
+    "goal_ml": 2600
+  },
+  {
+    "date": "2026-12-10",
+    "intake_ml": 1870,
+    "goal_ml": 2450
+  },
+  {
+    "date": "2026-12-11",
+    "intake_ml": 2260,
+    "goal_ml": 2400
+  },
+  {
+    "date": "2026-12-12",
+    "intake_ml": 2530,
+    "goal_ml": 2450
+  },
+  {
+    "date": "2026-12-13",
+    "intake_ml": 2020,
+    "goal_ml": 2400
+  },
+  {
+    "date": "2026-12-14",
+    "intake_ml": 2690,
+    "goal_ml": 2650
+  },
+  {
+    "date": "2026-12-15",
+    "intake_ml": 2400,
+    "goal_ml": 2500
+  },
+  {
+    "date": "2026-12-16",
+    "intake_ml": 2240,
+    "goal_ml": 2400
+  },
+  {
+    "date": "2026-12-17",
+    "intake_ml": 2640,
+    "goal_ml": 2600
+  },
+  {
+    "date": "2026-12-18",
+    "intake_ml": 1860,
+    "goal_ml": 2550
+  },
+  {
+    "date": "2026-12-19",
+    "intake_ml": 2480,
+    "goal_ml": 2450
+  },
+  {
+    "date": "2026-12-20",
+    "intake_ml": 2080,
+    "goal_ml": 2350
+  },
+  {
+    "date": "2026-12-21",
+    "intake_ml": 2770,
+    "goal_ml": 2700
+  },
+  {
+    "date": "2026-12-22",
+    "intake_ml": 900,
+    "goal_ml": 2600
+  }
+]

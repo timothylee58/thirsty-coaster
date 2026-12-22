@@ -1,0 +1,50 @@
+{
+  "intake_ml": 900,
+  "goal_ml": 2600,
+  "goal_breakdown": {
+    "base": 2000,
+    "heat": 350,
+    "study": 250
+  },
+  "has_plan": true,
+  "next_scheduled": {
+    "time": "12:00",
+    "amount_ml": 250,
+    "note": "Before lunch"
+  },
+  "temp_c": 29.5,
+  "humidity": 74,
+  "weight_ml": 340,
+  "lifted": false,
+  "last_sip_at": "2026-12-22T11:27:00",
+  "minutes_since_sip": 4,
+  "remind": false,
+  "studying": false,
+  "study_minutes": 60,
+  "sips": [
+    {
+      "t": "2026-12-22T11:27:00",
+      "amount_ml": 160
+    },
+    {
+      "t": "2026-12-22T10:47:00",
+      "amount_ml": 120
+    },
+    {
+      "t": "2026-12-22T10:10:00",
+      "amount_ml": 180
+    },
+    {
+      "t": "2026-12-22T09:21:00",
+      "amount_ml": 140
+    },
+    {
+      "t": "2026-12-22T08:52:00",
+      "amount_ml": 100
+    },
+    {
+      "t": "2026-12-22T08:05:00",
+      "amount_ml": 200
+    }
+  ]
+}
