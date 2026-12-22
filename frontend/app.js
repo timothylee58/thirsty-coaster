@@ -553,13 +553,13 @@ function renderToday(old) {
   set('goal', data.goal_ml);
   set('percent', Math.round(ratio * 100) + '%');
   const gauge = $('gauge');
-  gauge.style.setProperty('--sweep', Math.min(100, ratio * 100));
+  // Keep full turns so 99% to 101% animates forward through twelve o'clock.
+  gauge.style.setProperty('--intake-angle', ratio + 'turn');
+  gauge.classList.toggle('empty', ratio <= 0);
   gauge.classList.toggle('complete', ratio >= 1);
   gauge.setAttribute('aria-valuemax', data.goal_ml);
   gauge.setAttribute('aria-valuenow', Math.min(data.intake_ml, data.goal_ml));
   gauge.setAttribute('aria-valuetext', data.intake_ml + ' / ' + data.goal_ml + ' ml');
-  $('marker').setAttribute('visibility', ratio > 0 && ratio < 1 ? 'visible' : 'hidden');
-  $('arc').style.visibility = ratio > 0 ? 'visible' : 'hidden';
   if (ratio >= 1 && old && old.intake_ml < old.goal_ml) celebrate();
 
   const since = data.minutes_since_sip;

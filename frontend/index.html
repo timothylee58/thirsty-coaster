@@ -53,12 +53,14 @@
           </span>
         </div>
 
-        <div class="gauge" id="gauge" role="progressbar" aria-labelledby="intake-title" aria-valuemin="0">
-          <svg class="dial" viewBox="0 0 280 280" aria-hidden="true">
-            <circle class="track" cx="140" cy="140" r="130"/>
-            <circle id="arc" cx="140" cy="140" r="130" pathLength="100" transform="rotate(-90 140 140)"/>
-            <g id="marker" visibility="hidden"><circle cx="140" cy="10" r="5"/></g>
-          </svg>
+        <div class="gauge empty" id="gauge" role="progressbar" aria-labelledby="intake-title" aria-valuemin="0">
+          <div class="dial" aria-hidden="true">
+            <div id="arc"></div>
+            <div id="marker"></div>
+            <svg class="ring-arrow" viewBox="0 0 24 24">
+              <path d="M4 12h16m-7-7 7 7-7 7"/>
+            </svg>
+          </div>
           <div class="gauge-copy">
             <span class="percent"><svg aria-hidden="true"><use href="assets/icons.svg#drop"/></svg><span id="percent">…</span></span>
             <span class="fraction"><strong id="intake">…</strong> <span class="denominator">/ <span id="goal">…</span> ml</span></span>

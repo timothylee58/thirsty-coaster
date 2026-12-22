@@ -138,39 +138,92 @@ main { padding-block: 2rem 3rem; }
   gap: 1rem;
 }
 .date svg { width: 1rem; height: 1rem; }
+@property --intake-angle {
+  syntax: "<angle>";
+  inherits: true;
+  initial-value: 0deg;
+}
 .gauge {
-  --progress: var(--accent-500);
-  --sweep: 0;
-  inline-size: min(17.5rem, 100%);
+  --progress: var(--chart-1);
+  --start: var(--chart-4);
+  --tip: var(--chart-2);
+  --band: 11%;
+  inline-size: min(20rem, 100%);
+  container-type: inline-size;
   aspect-ratio: 1;
   margin-inline: auto;
   display: grid;
   place-items: center;
   position: relative;
 }
-.gauge.complete { --progress: var(--text-success); }
-.dial { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; }
-.track, #arc { stroke-width: 18; }
-.track { stroke: var(--background-secondary-default); }
+.gauge.complete {
+  --progress: var(--text-success);
+  --start: color-mix(in srgb, var(--text-success) 65%, var(--background-full));
+  --tip: color-mix(in srgb, var(--text-success) 76%, var(--text-primary));
+}
+.dial, .dial::before, #arc, #marker {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  pointer-events: none;
+}
+.dial { transition: --intake-angle .6s cubic-bezier(.22,.75,.3,1); }
+.dial::before, #arc {
+  content: "";
+  mask: radial-gradient(closest-side, transparent 77.5%, black 78%, black 99.5%, transparent 100%);
+}
+.dial::before { background: color-mix(in srgb, var(--chart-1) 18%, var(--background-full)); }
+.complete #marker::before {
+  box-shadow:
+    1.1cqi 0 1.4cqi -.35cqi color-mix(in srgb, var(--background-full) 60%, transparent),
+    3cqi 0 3cqi -1cqi color-mix(in srgb, var(--background-full) 48%, transparent);
+}
 #arc {
-  stroke: var(--progress);
-  stroke-dasharray: 100;
-  stroke-dashoffset: calc(100 - var(--sweep));
+  /* Only the newest revolution is visible. Its tail sits beneath the moving cap. */
+  --visible-angle: min(1turn, var(--intake-angle));
+  background: conic-gradient(from max(0turn, var(--intake-angle) - 1turn),
+    var(--start), var(--progress) calc(var(--visible-angle) * .55),
+    var(--tip) var(--visible-angle), transparent var(--visible-angle));
+}
+.dial::after, #marker::before {
+  content: "";
+  position: absolute;
+  width: var(--band);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  left: 50%;
+  translate: -50% 0;
+  background: var(--start);
+}
+.dial::after { z-index: 0; }
+#arc { z-index: 1; }
+#marker { z-index: 2; }
+.ring-arrow { z-index: 3; }
+.dial { isolation: isolate; }
+#marker { transform: rotate(var(--intake-angle)); }
+#marker::before {
+  background: var(--tip);
+  box-shadow: 1.4cqi 0 1.8cqi -.6cqi color-mix(in srgb, var(--background-full) 68%, transparent);
+}
+.ring-arrow {
+  position: absolute;
+  width: 7%;
+  height: 7%;
+  inset: 2% auto auto 46.5%;
+  fill: none;
+  stroke: var(--background-full);
   stroke-linecap: round;
-  transition: stroke-dashoffset .6s ease-out, stroke .3s;
+  stroke-linejoin: round;
+  stroke-width: 3;
 }
-#marker {
-  fill: var(--background-primary-default);
-  transform-origin: center;
-  transform: rotate(calc(var(--sweep) * 3.6deg));
-  transition: transform .6s ease-out;
-}
+.gauge.empty :is(#arc, #marker), .gauge.empty .dial::after { visibility: hidden; }
+.gauge.empty .ring-arrow { stroke: var(--chart-2); }
 .gauge-copy, .fraction { display: grid; justify-items: center; }
 .gauge-copy { gap: .5rem; }
 .percent { font: 700 1.25rem/1.2 var(--display); color: var(--progress); gap: .25rem; }
 .percent svg { width: 1.125rem; height: 1.125rem; }
-#intake { font: 700 clamp(4rem, 6vw, 5rem)/1 var(--display); letter-spacing: -.04em; }
-#intake.wide { font-size: 3.5rem; }
+#intake { font: 700 min(24cqi, 5rem)/1 var(--display); letter-spacing: -.04em; }
+#intake.wide { font-size: 19cqi; }
 .denominator {
   font: 600 1.25rem/1.4 var(--display);
   letter-spacing: -.025em;
@@ -273,8 +326,8 @@ dd { font: 600 1.125rem/1.35 var(--display); white-space: nowrap; letter-spacing
   .goal-total { font-size: 1.25rem; }
 
 
-  .gauge { inline-size: min(15rem, 100%); }
-  #intake.wide { font-size: 3rem; }
+  .gauge { inline-size: min(18rem, 100%); }
+  .gauge-copy { gap: .25rem; }
   #connection { padding-inline: .5rem; }
   #connection[data-state="offline"]::before { display: none; }
 }
