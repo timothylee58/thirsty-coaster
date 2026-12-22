@@ -215,6 +215,8 @@ def priority_tip(state, profile, stamp):
     if state["intake_ml"] >= state["goal_ml"]:
         return "You’ve reached today’s goal. There’s no need to chase a higher number."
     if state["remind"]:
+        if state.get("remind_mode") == "schedule":
+            return f"You're {state['behind_ml']} ml behind schedule. Time for a sip."
         return f"It's been {state['minutes_since_sip']} min without a sip. Drink some water now."
 
     # Estimate progress across waking hours. Intake resets at Singapore midnight,

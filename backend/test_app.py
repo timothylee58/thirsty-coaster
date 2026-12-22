@@ -44,11 +44,11 @@ class BackendTest(unittest.TestCase):
         return response.json
 
     def test_device(self):
-        self.assertEqual(self.get("status"), dict(remind=False, intake_ml=0, goal_ml=2400))
+        self.assertEqual(self.get("status"), dict(remind=False, intake_ml=0, goal_ml=2400, behind_ml=0))
         self.post("telemetry", dict(weight_ml=350, temp_c=30.5, humidity=72, lifted=False))
         self.post("sip", {"amount_ml": 120})
         self.clock.return_value += timedelta(minutes=1)
-        self.assertEqual(self.get("status"), dict(remind=True, intake_ml=120, goal_ml=2450))
+        self.assertEqual(self.get("status"), dict(remind=True, intake_ml=120, goal_ml=2450, behind_ml=0))
         self.post("sip", {"amount_ml": 80})
         today = self.get("today")
         self.assertFalse(today["remind"])
@@ -56,6 +56,31 @@ class BackendTest(unittest.TestCase):
         self.assertEqual(today["sips"][0], dict(t="2026-12-22T10:01:00", amount_ml=80))
         self.assertEqual(self.get("history?days=2")[-1], dict(date="2026-12-22", intake_ml=200, goal_ml=2450))
         self.assertEqual(self.client.post("/api/sip", json={"amount_ml": -1}).status_code, 400)
+
+    @patch.object(app, "REMIND_MODE", "schedule")
+    def test_schedule_reminders(self):
+        self.clock.return_value += timedelta(minutes=1)
+        today = self.get("today")
+        self.assertEqual(today["remind_mode"], "interval")
+        self.assertTrue(today["remind"])
+
+        self.clock.return_value = datetime(2026, 12, 23, 7, 30)
+        first = self.post("profile", PROFILE)["schedule"][0]
+        self.clock.return_value += timedelta(minutes=25)  # 07:45 + 10 minutes
+        self.assertFalse(self.get("today")["remind"])
+        self.clock.return_value += timedelta(seconds=1)
+        today = self.get("today")
+        self.assertEqual(today["remind_mode"], "schedule")
+        self.assertEqual(today["expected_ml"], first["amount_ml"])
+        self.assertEqual(self.get("status")["behind_ml"], first["amount_ml"])
+        self.assertTrue(today["remind"])
+        self.assertIn("behind schedule", self.get("coach")["message"])
+
+        self.post("sip", {"amount_ml": first["amount_ml"] - 150})
+        self.assertFalse(self.get("status")["remind"])
+        self.post("sip", {"amount_ml": 150})
+        self.assertEqual(self.get("today")["behind_ml"], 0)
+        self.assertFalse(self.get("status")["remind"])
 
     def test_study(self):
         self.clock.return_value = datetime(2026, 12, 22, 23)
@@ -69,6 +94,7 @@ class BackendTest(unittest.TestCase):
         self.assertEqual([d["goal_ml"] for d in self.get("history?days=2")], [2650, 2900])
 
     def test_profile(self):
+        self.clock.return_value = self.clock().replace(hour=7, minute=30)
         self.assertEqual(self.get("profile"), dict(profile=None, plan=None))
         plan = self.post("profile", PROFILE)
         self.assertEqual(plan["source"], "fallback")
@@ -87,6 +113,7 @@ class BackendTest(unittest.TestCase):
         self.ask.assert_called_once()
 
     def test_latest_plan_and_cache(self):
+        self.clock.return_value = self.clock().replace(hour=7, minute=30)
         self.assertFalse(self.get("today")["has_plan"])
         self.assertIsNone(self.get("today")["next_scheduled"])
         for kg, goal in [(40, 1500), (150, 4000), (65, 2300)]:
@@ -99,6 +126,7 @@ class BackendTest(unittest.TestCase):
             self.get("coach")
             self.assertEqual(self.ask.call_args.args[1]["plan"], plan)
 
+    @patch.object(app, "REMIND_MODE", "schedule")
     def test_overnight_and_invalid_plans(self):
         self.clock.return_value = datetime(2026, 12, 22, 23, 55)
         data = dict(PROFILE, sleep_time="02:00")
@@ -110,8 +138,13 @@ class BackendTest(unittest.TestCase):
         self.assertEqual(result["source"], "ai")
         self.assertEqual(result["base_goal_ml"], 2950)
         self.assertEqual(self.get("today")["next_scheduled"], result["schedule"][-1])
+        expected = sum(row["amount_ml"] for row in result["schedule"][:-1])
+        self.assertEqual(self.get("today")["expected_ml"], expected)
         self.clock.return_value += timedelta(minutes=10)
         self.assertEqual(self.get("today")["next_scheduled"]["time"], "00:15")
+        self.assertEqual(self.get("today")["expected_ml"], 0)
+        self.clock.return_value += timedelta(minutes=21)
+        self.assertEqual(self.get("today")["expected_ml"], ai.schedule[-1].amount_ml)
         ai.schedule[-1].time = "02:01"
         self.assertEqual(self.post("profile", data), plan)
         ai.schedule = ai.schedule[:5]
@@ -133,6 +166,7 @@ class BackendTest(unittest.TestCase):
             self.assertEqual(self.post("profile", PROFILE)["source"], "fallback")
             self.assertIn("00:31 outside 07:30–00:30", log.call_args.args[0])
 
+    @patch.object(app, "REMIND_MODE", "interval")
     def test_coach_priority_over_cache(self):
         self.post("profile", PROFILE)
         self.ask.reset_mock()
@@ -149,6 +183,7 @@ class BackendTest(unittest.TestCase):
         self.assertNotIn("11:00", message)
         self.ask.assert_called_once()
 
+    @patch.object(app, "REMIND_MODE", "interval")
     def test_coach_request_and_cache(self):
         patch.object(app, "INTERVAL", 30).start()
         plan = self.post("profile", PROFILE)

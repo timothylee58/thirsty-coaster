@@ -32,7 +32,7 @@ class TestCoaster(unittest.TestCase):
         app.cache.clear()
         self.client = app.app.test_client()
         # Keep SDK and cache tests on pace regardless of the real time of day.
-        morning = app.now().replace(hour=8, minute=0, second=0)
+        morning = app.now().replace(hour=7, minute=30, second=0)
         patch.object(app, "now", return_value=morning).start()
         patch.object(app, "started", morning).start()
 
@@ -48,7 +48,7 @@ class TestCoaster(unittest.TestCase):
             json=dict(weight_ml=350, temp_c=29.5, humidity=74, lifted=False),
         )
         self.client.post("/api/sip", json=dict(amount_ml=120))
-        self.assertEqual(app.status(), dict(intake_ml=120, goal_ml=2350, remind=False))
+        self.assertEqual(app.status(), dict(intake_ml=120, goal_ml=2350, remind=False, behind_ml=0))
         with patch("app.now", return_value=app.now() + timedelta(minutes=1)):
             self.assertTrue(app.status()["remind"])
             self.client.post("/api/sip", json=dict(amount_ml=20))

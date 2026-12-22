@@ -27,6 +27,7 @@ app.config.update(
 )
 CORS(app, origins=["http://localhost:8000", "http://127.0.0.1:8000"])
 SG = ZoneInfo("Asia/Singapore")
+REMIND_MODE = os.getenv("REMIND_MODE", "schedule").strip().lower()
 INTERVAL = max(1, int(os.getenv("REMIND_AFTER_MIN", "1")))
 
 
@@ -206,7 +207,36 @@ def upcoming(saved_plan, stamp):
     )
 
 
-def summary(day, stamp):
+def reminder(record, stamp, intake, elapsed):
+    plan = record["plan"]
+    if REMIND_MODE == "interval" or not plan or not plan.get("schedule"):
+        return dict(remind_mode="interval", expected_ml=0, behind_ml=0,
+                    remind=elapsed >= INTERVAL)
+
+    # Match intake's midnight reset. After wake-up, early-morning slots
+    # belong to tomorrow. Before wake-up, only today's overnight slots count.
+    wake = planner.minutes(record["profile"]["wake_time"])
+    midnight = stamp.replace(hour=0, minute=0, second=0, microsecond=0)
+    start = midnight + timedelta(minutes=wake)
+    if stamp < start:
+        start = midnight
+
+    expected = 0
+    latest = None
+    for item in plan["schedule"]:
+        due = midnight + timedelta(minutes=planner.minutes(item["time"]))
+        if start <= due <= stamp:
+            expected += item["amount_ml"]
+            if latest is None or due > latest:
+                latest = due
+
+    behind = max(0, expected - intake)
+    overdue = latest is not None and stamp - latest > timedelta(minutes=10)
+    return dict(remind_mode="schedule", expected_ml=expected, behind_ml=behind,
+                remind=behind > 150 and overdue)
+
+
+def summary(day, stamp, record=None):
     # Clip sessions at Singapore midnight, including a still-running session.
     start = datetime.combine(day, datetime.min.time())
     until = min(stamp, start + timedelta(days=1) - timedelta(seconds=1))
@@ -231,7 +261,8 @@ def summary(day, stamp):
         .fetchone()
     )
     temp = sensor["temp_c"] if sensor else 30
-    record = saved(end)
+    if record is None:
+        record = saved(end)
     plan = record["plan"]
     base = plan["base_goal_ml"] if plan else 2000
     heat = max(0, temp - 26) * 100
@@ -260,7 +291,8 @@ def summary(day, stamp):
 @app.get("/api/today")
 def today():
     stamp = now()
-    state = summary(stamp.date(), stamp)
+    record = saved(stamp.isoformat())
+    state = summary(stamp.date(), stamp, record)
     last = state["sips"][0]["t"] if state["sips"] else None
     anchor = (
         datetime.fromisoformat(last)
@@ -269,14 +301,15 @@ def today():
     )
     elapsed = max(0, int((stamp - anchor).total_seconds() // 60))
     return dict(
-        state, last_sip_at=last, minutes_since_sip=elapsed, remind=elapsed >= INTERVAL
+        state, last_sip_at=last, minutes_since_sip=elapsed,
+        **reminder(record, stamp, state["intake_ml"], elapsed),
     )
 
 
 @app.get("/api/status")
 def status():
     state = today()
-    return {k: state[k] for k in ("remind", "intake_ml", "goal_ml")}
+    return {k: state[k] for k in ("remind", "intake_ml", "goal_ml", "behind_ml")}
 
 
 @app.get("/api/history")
