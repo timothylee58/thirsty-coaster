@@ -67,24 +67,38 @@
   .coach { grid-template-columns: 1fr 5rem; }
 }
 
-/* Three complete strides with a turn on each edge of the coaster. */
-#pip .walker { display: none; width: 160px; height: 156px; overflow: hidden; transform-origin: 80px 130px; }
+
+/* Only cross the dashboard in reserved gaps between full rows. */
+#pip-trail {
+  position: fixed;
+  inset: 0 auto auto 0;
+  width: 40px;
+  height: 39px;
+  pointer-events: none;
+  z-index: 2;
+  will-change: transform;
+}
+#pip-trail::before {
+  content: "";
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: url("assets/pip-walk.svg") 0 0 / 800% 100% no-repeat;
+  animation: stride .62s steps(8) infinite;
+}
 @media (prefers-reduced-motion: no-preference) {
-  #pip.walking .walker { display: block; animation: patrol 2.4s linear both; }
-  #pip.walking .walker image { animation: stride .8s steps(8) 3; }
+  .dashboard { row-gap: 2.5rem; }
+  #main { padding-block-start: 2.5rem; }
+  #reminder { margin-block-end: 2.5rem; }
   #pip.walking .jump { visibility: hidden; }
   #pip:not(.greeting) .eyes { animation: blink 4.4s infinite, glance 8s ease-in-out infinite; }
   #pip:not(.greeting) .body { animation: breathe 3s ease-in-out infinite, lean 8s ease-in-out infinite; }
   #pip:not(.greeting) .echo { animation: lap 3s ease-in-out infinite; }
   #pip:not(:hover):not(:focus-visible)[data-mood=idle] .fin { animation: flipper 8s ease-in-out infinite; }
 }
-@keyframes stride { to { transform: translateX(-1280px); } }
-@keyframes patrol {
-  0%,100% { transform: translateX(0); }
-  16.6% { transform: translateX(-18px); }
-  16.7% { transform: translateX(-18px) scaleX(-1); }
-  83.3% { transform: translateX(18px) scaleX(-1); }
-  83.4% { transform: translateX(18px); }
+@keyframes stride { to { background-position-x: calc(800% / 7); } }
+@media (prefers-reduced-motion: reduce) {
+  #pip-trail { display: none; }
 }
 @keyframes glance {
   0%,17%,49%,85%,100% { translate: 0; }

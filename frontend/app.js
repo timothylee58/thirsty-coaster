@@ -151,17 +151,86 @@ async function pollToday() {
 const pip = $('pip');
 let settle;
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
-function stroll() {
-  if (document.hidden || reducedMotion.matches || pip.classList.contains('greeting') ||
-      !['idle', 'waiting'].includes(pip.dataset.mood)) return;
-  pip.classList.add('walking');
-  setTimeout(() => pip.classList.remove('walking'), 2400);
+const trail = $('pip-trail');
+const panels = [...document.querySelectorAll('.dashboard > .panel')];
+let walkFrame, restartWalk;
+
+function park() {
+  cancelAnimationFrame(walkFrame);
+  clearTimeout(restartWalk);
+  trail.hidden = true;
+  pip.classList.remove('walking');
 }
-setTimeout(stroll, 1800);
-setInterval(stroll, 10500);
+
+function stroll() {
+  park();
+  if (document.hidden || reducedMotion.matches || $('lifestyle').open ||
+      !['idle', 'waiting'].includes(pip.dataset.mood)) return;
+
+  const box = pip.getBoundingClientRect();
+  let y = Math.max(28, Math.min(innerHeight - 28, box.top + box.height / 2));
+  let side = 1, direction = -1, crossing = null, fraction = 0, last = performance.now();
+  let lastLane = null;
+  pip.classList.add('walking');
+  trail.hidden = false;
+
+  function step(t) {
+    const dt = Math.min((t - last) / 1000, .05);
+    last = t;
+    const board = document.querySelector('.dashboard').getBoundingClientRect();
+    const margin = Math.min(board.left, document.documentElement.clientWidth - board.right);
+    const inset = Math.min(44, Math.max(16, margin / 2));
+    const left = board.left - margin + inset;
+    const right = board.right + margin - inset;
+    // Measure the actual rows so resizing, reminders and new sips move the path too.
+    const rects = panels.map(panel => panel.getBoundingClientRect());
+    const lanes = rects.map(r => r.top - 20).concat(Math.max(...rects.map(r => r.bottom)) + 20)
+      .filter(line => line > 22 && line < innerHeight - 22 &&
+        rects.every(r => line <= r.top - 19 || line >= r.bottom + 19));
+    if (crossing !== null && !lanes.includes(crossing)) {
+      // A scroll removed the path. Resume along the nearer edge.
+      if (fraction > .5) side *= -1;
+      crossing = null;
+    }
+    if (crossing === null) {
+      y = Math.min(innerHeight - 24, Math.max(24, y + direction * dt * 70));
+      if (y <= 24 || y >= innerHeight - 24) {
+        direction *= -1;
+        lastLane = null;
+      }
+      const lane = lanes.find(line => Math.abs(line - y) < 4 && line !== lastLane);
+      if (lane !== undefined) {
+        y = crossing = lane;
+        fraction = 0;
+      }
+    }
+    let x = side > 0 ? right : left;
+    if (crossing !== null) {
+      fraction = Math.min(1, fraction + dt / Math.max(3, (right - left) / 115));
+      x -= side * fraction * (right - left);
+      if (fraction === 1) {
+        side *= -1;
+        lastLane = crossing;
+        crossing = null;
+      }
+    }
+    const scale = crossing === null ? Math.min(1.9, Math.max(1, margin / 40)) : 1;
+    trail.style.transform = `translate3d(${x - 20}px,${y - 19.5}px,0) scale(${side * scale},${scale})`;
+    walkFrame = requestAnimationFrame(step);
+  }
+  walkFrame = requestAnimationFrame(step);
+}
+
+function scheduleWalk() {
+  park();
+  restartWalk = setTimeout(stroll, 2000);
+}
+document.addEventListener('visibilitychange', scheduleWalk);
+reducedMotion.addEventListener('change', scheduleWalk);
+$('lifestyle').addEventListener('close', scheduleWalk);
 function greet() {
   clearTimeout(settle);
-  pip.classList.remove('walking');
+  scheduleWalk();
   pip.classList.remove('greeting');
   void pip.offsetWidth;
   pip.classList.add('greeting');
@@ -171,8 +240,10 @@ pip.onclick = greet;
 function renderToday(old) {
   const mood = today.lifted ? 'lifted' : today.intake_ml >= today.goal_ml ? 'happy'
     : today.remind ? 'waiting' : 'idle';
-  if (today.lifted || mood === 'happy') pip.classList.remove('walking');
-  if (pip.dataset.mood !== mood) pip.dataset.mood = mood;
+  if (pip.dataset.mood !== mood) {
+    pip.dataset.mood = mood;
+    scheduleWalk();
+  }
   if (old && (today.intake_ml > old.intake_ml ||
       (mood === 'happy' && old.intake_ml < old.goal_ml))) greet();
 
@@ -368,6 +439,7 @@ function openProfile() {
   $('form-error').hidden = true;
   set('privacy', USE_MOCK ? 'Demo only. This loads the sample plan and does not save your answers.' :
     'Saved on the shared coaster. The server may send these details to OpenAI for coaching. Leave out sensitive information.');
+  park();
   $('lifestyle').showModal();
 }
 $('edit').onclick = openProfile;
